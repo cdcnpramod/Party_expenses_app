@@ -48,6 +48,9 @@ h1{font-size:22px;margin:0}
 .in.amtin{font-size:26px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px}
+.btns{display:flex;gap:8px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.x2{background:none;border:0;color:var(--bad);font:inherit;font-size:13px;padding:6px}
 .calc{font-size:13px;color:var(--mut);margin:12px 0 0;padding:10px 12px;background:var(--chip);border-radius:12px}
 .up{background:var(--chip);color:var(--ink);border:1px dashed var(--mut);border-radius:12px;padding:12px;width:100%;font:inherit;margin-top:8px}
 .save{width:100%;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:600;margin-top:16px}
@@ -69,6 +72,8 @@ var num=function(v){var n=parseFloat(String(v==null?'':v).replace(/,/g,''));retu
 var sum=function(a){return a.reduce(function(s,x){return s+x},0)};
 var key=function(s){return String(s||'').trim().toLowerCase()};
 var clone=function(o){return JSON.parse(JSON.stringify(o))};
+var todayStr=function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function fmtD(d){if(!d)return 'No date';var p=String(d).split('-').map(Number);return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
 var toArr=function(x){return Array.isArray(x)?x.filter(function(v){return v!=null}):(x&&typeof x==='object'?Object.keys(x).map(function(k){return x[k]}):[])};
 function h(tag,attrs){
  var e=document.createElement(tag);attrs=attrs||{};
@@ -82,7 +87,7 @@ function h(tag,attrs){
 var DEF={perHead:0,friends:[],resto:{plates:0,perPlate:0,advance:0,menu:[]},photo:{amt:0,note:''},deco:{amt:0,note:''},dj:{amt:0,note:''},others:[]};
 var SEED=clone(DEF);SEED.perHead=1200;SEED.friends=[{name:'SIBA PRASAD SAHOO',paid:1200}];
 function norm(D){var o=clone(DEF);for(var k in o)if(D[k]!=null)o[k]=D[k];
- o.friends=toArr(o.friends);o.others=toArr(o.others);
+ o.friends=toArr(o.friends).map(function(f){var pays=toArr(f.pays);if(!pays.length&&num(f.paid)>0)pays=[{id:1,date:'',amt:num(f.paid)}];return {name:f.name,pays:pays,paid:sum(pays.map(function(q){return num(q.amt)}))}});o.others=toArr(o.others);
  o.resto=Object.assign({plates:0,perPlate:0,advance:0},o.resto);o.resto.menu=toArr(o.resto.menu);
  ['photo','deco','dj'].forEach(function(k){o[k]=Object.assign({amt:0,note:''},o[k])});return o}
 var S=clone(DEF),db=null,auth=null,user=null,ready=false,online=true,toastEl=null,imgCache={};
@@ -114,7 +119,7 @@ function renderMain(){
    h('div',{class:'mini'},
     h('div',null,h('small',null,'Collected from friends'),h('b',null,INR.format(collected))),
     h('div',null,h('small',null,diff>=0?'Left in hand':'Still short'),h('b',null,INR.format(Math.abs(diff)))))));
- var fc=h('section',{class:'card'},h('div',{class:'ch'},h('h2',null,'Friends'),ce?h('button',{class:'link',onclick:openFriends},n?'Edit':'Add friends'):null));
+ var fc=h('section',{class:'card'},h('div',{class:'ch'},h('h2',null,'Friends'),ce?h('div',{class:'btns'},n?h('button',{class:'link',onclick:function(){openAddContrib('')}},'+ Contribution'):null,h('button',{class:'link',onclick:openFriends},n?'Edit':'Add friends')):null));
  fc.append(rowEl('💰','#16a34a','Per head contribution',n?'Cost per head from expenses: '+INR.format(Math.round(total/n*100)/100):'Add friends to see cost per head',h('span',{class:'amt'},INR.format(num(S.perHead))),ce?openFriends:null));
  if(!n)fc.append(h('div',{class:'empty'},ce?'Tap Add friends to list everyone coming.':'No friends added yet.'));
  S.friends.forEach(function(f,i){
@@ -122,7 +127,7 @@ function renderMain(){
   if(ph>0){if(p>=ph){cls='good';txt='Paid ✓'}else{cls='bad';txt='Due '+INR.format(ph-p)}}else{cls=p>0?'good':'even';txt=p>0?INR.format(p):'—'}
   fc.append(h(ce?'button':'div',{class:'row',onclick:ce?function(){openContrib(i)}:null},
    h('span',{class:'av',style:'background:'+AV[i%AV.length]},f.name.trim().charAt(0).toUpperCase()),
-   h('span',{class:'mid'},h('b',null,f.name),h('small',null,'Contributed '+INR.format(p))),
+   h('span',{class:'mid'},h('b',null,f.name),h('small',null,'Contributed '+INR.format(p)+(f.pays.length?' · '+f.pays.length+(f.pays.length>1?' payments':' payment'):''))),
    h('span',{class:'st '+cls},txt)))});
  root.append(fc);
  var R=S.resto,rt=restoTotal(),rc=h('section',{class:'card'});
@@ -153,17 +158,45 @@ function openFriends(){
   h('label',{class:'lb'},'Per head contribution (₹)'),ph,
   h('label',{class:'lb'},'Friends names (one per line)'),ta,
   h('button',{class:'save',type:'button',onclick:function(){
-   var seen={},old={};S.friends.forEach(function(f){old[key(f.name)]=f.paid});
-   S.friends=ta.value.split(/[\n,]/).map(function(s){return s.trim()}).filter(function(s){var k=key(s);if(!k||seen[k])return false;seen[k]=1;return true}).map(function(nm){return {name:nm,paid:old[key(nm)]||0}});
+   var seen={},old={};S.friends.forEach(function(f){old[key(f.name)]=f.pays});
+   S.friends=ta.value.split(/[\n,]/).map(function(s){return s.trim()}).filter(function(s){var k=key(s);if(!k||seen[k])return false;seen[k]=1;return true}).map(function(nm){var pp=old[key(nm)]||[];return {name:nm,pays:pp,paid:sum(pp.map(function(q){return num(q.amt)}))}});
    S.perHead=num(ph.value);done()}},'Save')])}
+function paidOf(f){return sum(f.pays.map(function(q){return num(q.amt)}))}
+function addPay(f,amt,date){f.pays=f.pays.concat([{id:Date.now(),date:date,amt:amt}]);f.paid=paidOf(f)}
 function openContrib(i){
- var f=S.friends[i],inp=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0',value:f.paid||''});
- showSheet([h('h3',null,f.name),h('p',{class:'mut'},'Amount received from this friend'),
-  h('label',{class:'lb'},'Contributed (₹)'),inp,
-  h('div',{class:'chips',style:'margin-top:10px'},
-   h('button',{type:'button',class:'chip',onclick:function(){inp.value=num(S.perHead)||''}},'Paid in full'),
-   h('button',{type:'button',class:'chip',onclick:function(){inp.value=''}},'Clear')),
-  h('button',{class:'save',type:'button',onclick:function(){f.paid=num(inp.value);done()}},'Save')])}
+ var f=S.friends[i],ph=num(S.perHead);
+ var amt=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0'}),dt=h('input',{class:'in',type:'date',value:todayStr()}),err=h('p',{class:'err'});
+ var sorted=f.pays.slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))});
+ var list=h('div',null,sorted.map(function(q){var armed=false;
+  return h('div',{class:'row'},h('span',{class:'mid'},h('b',null,INR.format(num(q.amt))),h('small',null,fmtD(q.date))),
+   h('button',{class:'x2',type:'button',onclick:function(ev){if(!armed){armed=true;ev.target.textContent='Tap again';return}
+    f.pays=f.pays.filter(function(x){return x.id!==q.id});f.paid=paidOf(f);renderMain();persist();openContrib(i)}},'Remove'))}));
+ var rem=Math.max(0,ph-paidOf(f));
+ showSheet([h('h3',null,f.name),
+  h('p',{class:'mut'},'Total contributed '+INR.format(paidOf(f))+(ph?' of '+INR.format(ph):'')),
+  h('label',{class:'lb'},'Amount received (₹)'),amt,
+  rem>0?h('div',{class:'chips',style:'margin-top:10px'},h('button',{type:'button',class:'chip',onclick:function(){amt.value=rem}},'Remaining '+INR.format(rem))):null,
+  h('label',{class:'lb'},'Date received'),dt,err,
+  h('button',{class:'save',type:'button',onclick:function(){
+   if(!num(amt.value)){err.textContent='Enter an amount greater than 0';return}
+   if(!dt.value){err.textContent='Pick a date';return}
+   addPay(f,num(amt.value),dt.value);renderMain();persist();openContrib(i)}},'Add contribution'),
+  f.pays.length?[h('label',{class:'lb'},'Payments received'),list]:null,
+  h('button',{class:'del',type:'button',style:'color:var(--ink)',onclick:closeSheet},'Done')])}
+function openAddContrib(dtv){
+ var ph=num(S.perHead),sel=-1,err=h('p',{class:'err'});
+ var amt=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0'}),dt=h('input',{class:'in',type:'date',value:dtv||todayStr()});
+ var chips=h('div',{class:'chips'},S.friends.map(function(f,i){return h('button',{type:'button','data-i':String(i),class:'chip',onclick:function(){sel=i;chips.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-i')===String(i))});var r=Math.max(0,ph-paidOf(f));if(!num(amt.value)&&r>0)amt.value=r}},f.name+(ph>0&&paidOf(f)>=ph?' ✓':''))}));
+ showSheet([h('h3',null,'Add contribution'),h('p',{class:'mut'},'Pick the friend, enter the amount and the date. Add each friend one by one.'),
+  h('label',{class:'lb'},'Friend'),chips,
+  h('label',{class:'lb'},'Amount received (₹)'),amt,
+  h('label',{class:'lb'},'Date received'),dt,err,
+  h('button',{class:'save',type:'button',onclick:function(){
+   if(sel<0){err.textContent='Pick a friend';return}
+   if(!num(amt.value)){err.textContent='Enter an amount greater than 0';return}
+   if(!dt.value){err.textContent='Pick a date';return}
+   var f=S.friends[sel];addPay(f,num(amt.value),dt.value);renderMain();persist();toast(f.name+': '+INR.format(num(amt.value))+' added',1800);openAddContrib(dt.value)}},'Add contribution'),
+  h('button',{class:'del',type:'button',style:'color:var(--ink)',onclick:closeSheet},'Done')])}
 async function shrinkURL(file){
  var bm=await createImageBitmap(file),s=Math.min(1,1000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
  c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
@@ -206,7 +239,7 @@ function init(){
   $('#root').append(h('div',{class:'setup'},h('h1',null,'Setup not finished'),h('p',{class:'mut'},'Open config.js and paste your Firebase details, then reload this page.')));return}
  firebase.initializeApp(cfg);db=firebase.database();auth=firebase.auth();
  renderMain();
- db.ref('party').on('value',function(snap){var v=snap.val();S=v?norm(v):clone(SEED);ready=true;renderMain()},function(){toast('Cannot read data. Check database rules.',4000)});
+ db.ref('party').on('value',function(snap){var v=snap.val();S=norm(v||SEED);ready=true;renderMain()},function(){toast('Cannot read data. Check database rules.',4000)});
  db.ref('.info/connected').on('value',function(s){online=!!s.val();renderMain()});
  auth.onAuthStateChanged(function(u){user=u;renderMain()})}
 init();
