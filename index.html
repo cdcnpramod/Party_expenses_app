@@ -1,0 +1,199 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Party Expenses</title><meta name="claude:search" content="A mobile-app style expense tracker for a friends get-together party. Shows per head contribution and which friends have paid, restaurant payment with plates, per plate amount, advance paid and menu photos, plus photography, decoration, DJ sound and other expenses. The organiser edits it; everyone else sees a live view-only page."><style id="css">
+:root{--bg:#f6f5fa;--card:#fff;--ink:#14121f;--mut:#6b6880;--line:#ebe9f2;--acc:#7c3aed;--chip:#f0eef7;--good:#15803d;--bad:#dc2626;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0d17;--card:#19162a;--ink:#f3f1fa;--mut:#a29fb8;--line:#2a2640;--chip:#231f38;--good:#4ade80;--bad:#f87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f0d17;--card:#19162a;--ink:#f3f1fa;--mut:#a29fb8;--line:#2a2640;--chip:#231f38;--good:#4ade80;--bad:#f87171;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+button{cursor:pointer}
+#root{max-width:480px;margin:0 auto;padding:16px 16px 60px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{font-size:22px;margin:0}
+.mut{color:var(--mut);margin:2px 0 0;font-size:13px}
+.badge{background:var(--chip);border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600}
+.hero{background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;border-radius:22px;padding:16px 18px;margin-bottom:14px}
+.hl{font-weight:600;opacity:.9}
+.big{font-size:36px;font-weight:700;margin-top:6px;letter-spacing:-.5px}
+.mini{display:flex;gap:10px;margin-top:14px}
+.mini div{flex:1;background:rgba(255,255,255,.16);border-radius:14px;padding:9px 12px}
+.mini small{display:block;opacity:.85;font-size:12px}
+.mini b{font-size:16px}
+.card{background:var(--card);border-radius:18px;padding:6px 14px;margin-bottom:14px;border:1px solid var(--line)}
+.ch{display:flex;justify-content:space-between;align-items:center;padding:8px 0 2px}
+.card h2{font-size:14px;margin:0;color:var(--mut);font-weight:600}
+.link{background:var(--chip);color:var(--acc);border:0;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600}
+.row{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:11px 0}
+.row:last-child{border-bottom:0}
+.em{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:21px;flex:none}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.mid{flex:1;min-width:0}
+.mid b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mid small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.amt{font-weight:700;text-align:right}
+.st{font-weight:700;font-size:13px;text-align:right}
+.good{color:var(--good)}.bad{color:var(--bad)}.even{color:var(--mut)}
+.kv{display:flex;justify-content:space-between;padding:7px 0 7px 54px;font-size:14px;color:var(--mut)}
+.kv b{color:var(--ink)}
+.th{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 12px 54px}
+.th div{position:relative}
+.th img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--bad);color:#fff;font-size:14px;line-height:1;padding:0}
+.lbx{position:fixed;inset:0;background:rgba(0,0,0,.88);display:grid;place-items:center;z-index:40}
+.lbx img{max-width:96vw;max-height:90vh;border-radius:8px}
+.empty{color:var(--mut);padding:10px 0 12px;font-size:13px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sh{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;box-sizing:border-box}
+.sh h3{margin:0 0 6px;font-size:18px}
+.lb{display:block;font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:600}
+.in{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-size:16px}
+.in.amtin{font-size:26px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px}
+.calc{font-size:13px;color:var(--mut);margin:12px 0 0;padding:10px 12px;background:var(--chip);border-radius:12px}
+.up{background:var(--chip);color:var(--ink);border:1px dashed var(--mut);border-radius:12px;padding:12px;width:100%;font:inherit;margin-top:8px}
+.save{width:100%;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:600;margin-top:16px}
+.del{width:100%;background:none;color:var(--bad);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
+.err{color:var(--bad);font-size:13px;min-height:16px;margin:8px 0 0}
+.toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#14121f;color:#fff;border-radius:99px;padding:8px 16px;font-size:13px;z-index:50}
+</style></head><body><div id="root"></div><div id="sheet"></div><script type="application/json" id="data">{"perHead":1200,"friends":[{"name":"SIBA PRASAD SAHOO","paid":1200}],"resto":{"plates":0,"perPlate":0,"advance":0,"menu":[]},"photo":{"amt":0,"note":""},"deco":{"amt":0,"note":""},"dj":{"amt":0,"note":""},"others":[]}</script><script id="app">
+(function(){
+var HEAD='<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Party Expenses</title><meta name="claude:search" content="A mobile-app style expense tracker for a friends get-together party. Shows per head contribution and which friends have paid, restaurant payment with plates, per plate amount, advance paid and menu photos, plus photography, decoration, DJ sound and other expenses. The organiser edits it; everyone else sees a live view-only page.">';
+var AV=['#7c3aed','#db2777','#0891b2','#16a34a','#f97316','#2563eb','#dc2626','#eab308'];
+var $=function(s){return document.querySelector(s)};
+var INR=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2});
+var num=function(v){var n=parseFloat(String(v==null?'':v).replace(/,/g,''));return n>0?n:0};
+var sum=function(a){return a.reduce(function(s,x){return s+x},0)};
+var key=function(s){return String(s||'').trim().toLowerCase()};
+function h(tag,attrs){
+ var e=document.createElement(tag);attrs=attrs||{};
+ for(var k in attrs){var v=attrs[k];
+  if(k==='class')e.className=v;
+  else if(k==='style')e.style.cssText=v;
+  else if(k.slice(0,2)==='on'){if(typeof v==='function')e.addEventListener(k.slice(2),v)}
+  else if(v!==false&&v!=null)e.setAttribute(k,v)}
+ for(var i=2;i<arguments.length;i++){[].concat(arguments[i]).forEach(function(c){if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c))})}
+ return e}
+var S={perHead:0,friends:[],resto:{plates:0,perPlate:0,advance:0,menu:[]},photo:{amt:0,note:''},deco:{amt:0,note:''},dj:{amt:0,note:''},others:[]};
+try{var D=JSON.parse($('#data').textContent);for(var k in S)if(D[k]!=null)S[k]=D[k]}catch(e){}
+S.resto.menu=S.resto.menu||[];
+var canEdit=false,ready=false,art=null,assets=null,toastEl=null;
+function buildDoc(){
+ return '<!doctype html><html lang="en"><head>'+HEAD+'<style id="css">'+$('#css').textContent+'</style></head><body><div id="root"></div><div id="sheet"></div><script type="application/json" id="data">'+JSON.stringify(S).replace(/</g,'\\u003c')+'<\/script><script id="app">'+$('#app').textContent+'<\/script></body></html>'}
+function toast(t,ms){if(toastEl)toastEl.remove();toastEl=h('div',{class:'toast'},t);document.body.append(toastEl);if(ms)setTimeout(function(){if(toastEl)toastEl.remove()},ms)}
+async function persist(){
+ toast('Saving…');
+ try{await art.publish(buildDoc())}
+ catch(e){if(e&&e.code==='conflict')return;toast('Could not save. Try again.',2500)}}
+function done(){closeSheet();renderMain();persist()}
+function closeSheet(){$('#sheet').textContent=''}
+function showSheet(kids){var box=$('#sheet');box.textContent='';var ov=h('div',{class:'ov',onclick:function(ev){if(ev.target===ov)closeSheet()}},h('div',{class:'sh'},kids));box.append(ov)}
+function viewImg(id){var l=h('div',{class:'lbx',onclick:function(){l.remove()}},h('img',{src:'/_blob/'+id,alt:'Menu photo'}));document.body.append(l)}
+function restoTotal(){return num(S.resto.plates)*num(S.resto.perPlate)}
+function totalExp(){return restoTotal()+num(S.photo.amt)+num(S.deco.amt)+num(S.dj.amt)+sum(S.others.map(function(o){return num(o.amt)}))}
+function rowEl(icon,color,title,sub,right,onclick){
+ return h(onclick?'button':'div',{class:'row',onclick:onclick},h('span',{class:'em',style:'background:'+color+'22'},icon),h('span',{class:'mid'},h('b',null,title),h('small',null,sub)),right)}
+function renderMain(){
+ var root=$('#root');root.textContent='';
+ var total=totalExp(),n=S.friends.length;
+ var collected=sum(S.friends.map(function(f){return num(f.paid)})),diff=collected-total;
+ root.append(
+  h('header',{class:'top'},h('div',null,h('h1',null,'🎉 Party Expenses'),h('p',{class:'mut'},canEdit?'Tap any row to edit':!ready?'Loading…':art?'View only · updates live':'View only · open while signed in to Claude as the owner to edit')),h('span',{class:'badge'},canEdit?'Admin':'Viewer')),
+  h('section',{class:'hero'},
+   h('div',{class:'hl'},'Total expenses'),
+   h('div',{class:'big'},INR.format(total)),
+   h('div',{class:'mini'},
+    h('div',null,h('small',null,'Collected from friends'),h('b',null,INR.format(collected))),
+    h('div',null,h('small',null,diff>=0?'Left in hand':'Still short'),h('b',null,INR.format(Math.abs(diff)))))));
+ /* friends */
+ var fc=h('section',{class:'card'},h('div',{class:'ch'},h('h2',null,'Friends'),canEdit?h('button',{class:'link',onclick:openFriends},n?'Edit':'Add friends'):null));
+ fc.append(rowEl('💰','#16a34a','Per head contribution',n?'Cost per head from expenses: '+INR.format(Math.round(total/n*100)/100):'Add friends to see cost per head',h('span',{class:'amt'},INR.format(num(S.perHead))),canEdit?openFriends:null));
+ if(!n)fc.append(h('div',{class:'empty'},canEdit?'Tap Add friends to list everyone coming.':'No friends added yet.'));
+ S.friends.forEach(function(f,i){
+  var p=num(f.paid),ph=num(S.perHead),cls,txt;
+  if(ph>0){if(p>=ph){cls='good';txt='Paid ✓'}else{cls='bad';txt='Due '+INR.format(ph-p)}}else{cls=p>0?'good':'even';txt=p>0?INR.format(p):'—'}
+  fc.append(h(canEdit?'button':'div',{class:'row',onclick:canEdit?function(){openContrib(i)}:null},
+   h('span',{class:'av',style:'background:'+AV[i%AV.length]},f.name.trim().charAt(0).toUpperCase()),
+   h('span',{class:'mid'},h('b',null,f.name),h('small',null,'Contributed '+INR.format(p))),
+   h('span',{class:'st '+cls},txt)))});
+ root.append(fc);
+ /* restaurant */
+ var R=S.resto,rt=restoTotal(),rc=h('section',{class:'card'});
+ rc.append(rowEl('🍽️','#f97316','Restaurant payment',rt?R.plates+' plates × '+INR.format(num(R.perPlate)):(canEdit?'Tap to add plates and per plate amount':'Not added yet'),h('span',{class:'amt'},INR.format(rt)),canEdit?openResto:null));
+ if(rt||num(R.advance)){
+  rc.append(h('div',{class:'kv'},h('span',null,'Advance paid'),h('b',null,INR.format(num(R.advance)))),h('div',{class:'kv'},h('span',null,'Balance to pay'),h('b',null,INR.format(Math.max(0,rt-num(R.advance))))))}
+ if(R.menu.length)rc.append(h('div',{class:'th'},R.menu.map(function(id){return h('div',null,h('img',{src:'/_blob/'+id,alt:'Menu photo',onclick:function(){viewImg(id)}}))})));
+ root.append(rc);
+ /* simple rows */
+ var sc=h('section',{class:'card'});
+ [['photo','📸','#2563eb','Photography expenses'],['deco','🎈','#db2777','Decoration expenses'],['dj','🎧','#7c3aed','DJ sound expenses']].forEach(function(r){
+  var d=S[r[0]];
+  sc.append(rowEl(r[1],r[2],r[3],d.note||(canEdit?'Tap to add amount':'Not added yet'),h('span',{class:'amt'},INR.format(num(d.amt))),canEdit?function(){openAmount(r[0],r[1],r[3])}:null))});
+ root.append(sc);
+ /* other */
+ var oc=h('section',{class:'card'},h('div',{class:'ch'},h('h2',null,'Other expenses'),canEdit?h('button',{class:'link',onclick:function(){openOther(null)}},'+ Add'):null));
+ if(!S.others.length)oc.append(h('div',{class:'empty'},canEdit?'Tap + Add for any other expense, with a description.':'No other expenses.'));
+ S.others.forEach(function(o){oc.append(rowEl('📝','#64748b',o.desc,'Other expense',h('span',{class:'amt'},INR.format(num(o.amt))),canEdit?function(){openOther(o)}:null))});
+ root.append(oc)}
+function openFriends(){
+ var ta=h('textarea',{class:'in',rows:'6',placeholder:'One name per line'});
+ ta.value=S.friends.map(function(f){return f.name}).join('\n');
+ var ph=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0',value:S.perHead||'',oninput:function(){}});
+ showSheet([h('h3',null,'Friends and per head amount'),
+  h('label',{class:'lb'},'Per head contribution (₹)'),ph,
+  h('label',{class:'lb'},'Friends names (one per line)'),ta,
+  h('button',{class:'save',type:'button',onclick:function(){
+   var seen={},old={};S.friends.forEach(function(f){old[key(f.name)]=f.paid});
+   S.friends=ta.value.split(/[\n,]/).map(function(s){return s.trim()}).filter(function(s){var k=key(s);if(!k||seen[k])return false;seen[k]=1;return true}).map(function(nm){return {name:nm,paid:old[key(nm)]||0}});
+   S.perHead=num(ph.value);done()}},'Save')])}
+function openContrib(i){
+ var f=S.friends[i],inp=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0',value:f.paid||''});
+ showSheet([h('h3',null,f.name),h('p',{class:'mut'},'Amount received from this friend'),
+  h('label',{class:'lb'},'Contributed (₹)'),inp,
+  h('div',{class:'chips',style:'margin-top:10px'},
+   h('button',{type:'button',class:'chip',onclick:function(){inp.value=num(S.perHead)||''}},'Paid in full'),
+   h('button',{type:'button',class:'chip',onclick:function(){inp.value=''}},'Clear')),
+  h('button',{class:'save',type:'button',onclick:function(){f.paid=num(inp.value);done()}},'Save')])}
+async function shrink(file){
+ try{var bm=await createImageBitmap(file),s=Math.min(1,1400/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+  c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+  return await new Promise(function(res){c.toBlob(function(b){res(b||file)},'image/jpeg',0.82)})}catch(e){return file}}
+function openResto(){
+ var R=S.resto,f={plates:R.plates||'',perPlate:R.perPlate||'',advance:R.advance||'',menu:R.menu.slice()};
+ var calc=h('p',{class:'calc'}),up=h('p',{class:'mut'}),thumbs=h('div',{class:'th',style:'padding-left:0'});
+ function upd(){var t=num(f.plates)*num(f.perPlate);calc.textContent='Total '+INR.format(t)+' · Advance '+INR.format(num(f.advance))+' · Balance '+INR.format(Math.max(0,t-num(f.advance)))}
+ function draw(){thumbs.textContent='';f.menu.forEach(function(id){thumbs.append(h('div',null,h('img',{src:'/_blob/'+id,alt:'Menu photo',onclick:function(){viewImg(id)}}),h('button',{class:'x',type:'button','aria-label':'Remove photo',onclick:function(){f.menu=f.menu.filter(function(x){return x!==id});draw()}},'×')))})}
+ var file=h('input',{type:'file',accept:'image/*',style:'display:none',onchange:async function(ev){
+  var fl=ev.target.files[0];ev.target.value='';if(!fl)return;
+  up.textContent='Uploading…';
+  try{var b=await shrink(fl),r=await assets.upload(b);f.menu.push(r.id);draw();up.textContent='Menu photo added'}catch(e){up.textContent='Upload failed. Try a smaller photo.'}}});
+ var field=function(lbl,val,ph,cb){return [h('label',{class:'lb'},lbl),h('input',{class:'in',inputmode:'decimal',placeholder:ph,value:val,oninput:function(ev){cb(ev.target.value);upd()}})]};
+ showSheet([h('h3',null,'🍽️ Restaurant payment'),
+  field('Number of plates',f.plates,'e.g. 40',function(v){f.plates=v}),
+  field('Final per plate amount (₹)',f.perPlate,'e.g. 350',function(v){f.perPlate=v}),
+  field('Advance paid (₹)',f.advance,'0',function(v){f.advance=v}),calc,
+  h('label',{class:'lb'},'Food menu photos'),thumbs,
+  assets?[h('button',{class:'up',type:'button',onclick:function(){file.click()}},'📷 Upload menu photo'),file]:h('p',{class:'mut'},'Photo upload is not available in this view.'),up,
+  h('button',{class:'save',type:'button',onclick:function(){S.resto={plates:num(f.plates),perPlate:num(f.perPlate),advance:num(f.advance),menu:f.menu};done()}},'Save')]);
+ upd();draw()}
+function openAmount(k,icon,title){
+ var d=S[k],amt=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0',value:d.amt||''}),note=h('input',{class:'in',placeholder:'e.g. photographer name, package details',value:d.note||''});
+ showSheet([h('h3',null,icon+' '+title),h('label',{class:'lb'},'Amount (₹)'),amt,h('label',{class:'lb'},'Details (optional)'),note,
+  h('button',{class:'save',type:'button',onclick:function(){S[k]={amt:num(amt.value),note:note.value.trim()};done()}},'Save')])}
+function openOther(o){
+ var desc=h('input',{class:'in',placeholder:'e.g. Return gifts, ice, parking',value:o?o.desc:''}),amt=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0',value:o?o.amt:''}),err=h('p',{class:'err'}),armed=false;
+ showSheet([h('h3',null,'📝 '+(o?'Edit expense':'Other expense')),h('label',{class:'lb'},'Description'),desc,h('label',{class:'lb'},'Amount (₹)'),amt,err,
+  h('button',{class:'save',type:'button',onclick:function(){
+   if(!desc.value.trim()){err.textContent='Add a short description';return}
+   if(!num(amt.value)){err.textContent='Enter an amount greater than 0';return}
+   var rec={id:o?o.id:Date.now(),desc:desc.value.trim(),amt:num(amt.value)};
+   S.others=o?S.others.map(function(x){return x.id===o.id?rec:x}):S.others.concat([rec]);done()}},o?'Save changes':'Add expense'),
+  o?h('button',{class:'del',type:'button',onclick:function(ev){if(!armed){armed=true;ev.target.textContent='Tap again to delete';return}S.others=S.others.filter(function(x){return x.id!==o.id});done()}},'Delete expense'):null])}
+if(!(window.claude&&claude.use))ready=true;
+renderMain();
+if(window.claude&&claude.use){
+ var u=function(n){return claude.use(n).catch(function(){return null})};
+ Promise.all([u('artifact'),u('user'),u('assets')]).then(async function(r){
+  art=r[0];assets=r[2];ready=true;
+  if(art&&r[1]){try{canEdit=!!((await r[1].isOwner())||(await r[1].canEdit()))}catch(x){}}
+  renderMain()})}
+})();
+</script></body></html>
