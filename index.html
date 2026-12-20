@@ -365,6 +365,22 @@ function expensesView(root,ce){
 function loginCard(){
  var em=h('input',{class:'in',type:'email',placeholder:'Admin email',autocomplete:'username'}),pw=h('input',{class:'in',type:'password',placeholder:'Password',autocomplete:'current-password'}),err=h('p',{class:'err'});
  var btn=h('button',{class:'save',type:'submit'},'Log in');
+ var doneAuth=false;
+ function finishLogin(u){
+  if(doneAuth)return;
+  doneAuth=true;
+  user=u||auth.currentUser;
+  authPanel=null;
+  if(canEdit()){
+   if(Object.keys(ADMIN_NAMES).length){db.ref('admins').set(ADMIN_NAMES).catch(function(){})}
+   toast('Logged in as '+adminShort(user.email)+' ✓',1600);
+   renderMain();
+  }else{
+   auth.signOut();
+   toast('This email is not configured as admin.',3000);
+   renderMain();
+  }
+ }
  function doLogin(ev){
   if(ev&&ev.preventDefault)ev.preventDefault();
   var email=em.value.trim(),pass=pw.value;
@@ -372,23 +388,22 @@ function loginCard(){
   err.textContent='';
   btn.disabled=true;btn.textContent='Logging in…';
   auth.signInWithEmailAndPassword(email,pass).then(function(cred){
-   user=(cred&&cred.user)||auth.currentUser;
-   authPanel=null;
-   if(canEdit()){
-    if(Object.keys(ADMIN_NAMES).length){db.ref('admins').set(ADMIN_NAMES).catch(function(){})}
-    toast('Logged in as '+adminShort(user.email)+' ✓',1600);
-    renderMain();
-   }else{
-    auth.signOut();
-    toast('This email is not configured as admin.',3000);
-    renderMain();
-   }
+   finishLogin((cred&&cred.user)||auth.currentUser);
   }).catch(function(e){
-   btn.disabled=false;btn.textContent='Log in';
-   var code=(e&&e.code)||'';
-   if(code==='auth/network-request-failed')err.textContent='Network error. Check your internet connection.';
-   else if(code==='auth/too-many-requests')err.textContent='Too many attempts. Try again later.';
-   else err.textContent='Wrong email or password';
+   setTimeout(function(){
+    var cur=auth.currentUser;
+    if(cur&&cur.email&&cur.email.toLowerCase()===email.toLowerCase()){
+     finishLogin(cur);
+     return;
+    }
+    btn.disabled=false;btn.textContent='Log in';
+    var code=(e&&e.code)||'';
+    var msg=(e&&e.message)||'';
+    if(code==='auth/network-request-failed')err.textContent='Network error. Check your internet connection.';
+    else if(code==='auth/too-many-requests')err.textContent='Too many attempts. Try again later.';
+    else if(code==='auth/invalid-credential'||code==='auth/wrong-password'||code==='auth/user-not-found')err.textContent='Wrong email or password';
+    else err.textContent=msg?('Sign-in issue: '+msg):'Wrong email or password';
+   },250);
   });
  }
  var form=h('form',{onsubmit:doLogin},
