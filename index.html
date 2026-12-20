@@ -82,13 +82,18 @@ h1.ed{cursor:pointer}
 .del{width:100%;background:none;color:var(--bad);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
 .done{width:100%;background:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
 .err{color:var(--bad);font-size:13px;min-height:16px;margin:8px 0 0}
-.authbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
-.authbox h3{margin:0 0 4px;font-size:16px}
-.authbox .lb{margin:10px 0 4px}
+.auth-screen{position:fixed;inset:0;z-index:30;overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,rgba(15,13,23,.72),rgba(15,13,23,.86)),url('IMG-20261120-WA0002.jpg') center/cover no-repeat fixed;padding:16px 16px calc(32px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.auth-wrap{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+.auth-screen .top{color:#fff}
+.auth-screen .badge{background:rgba(255,255,255,.18);color:#fff;backdrop-filter:blur(8px)}
+.authbox{background:rgba(25,22,42,.92);color:#f3f1fa;border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:16px;margin-top:8px;box-shadow:0 14px 32px rgba(0,0,0,.42);backdrop-filter:blur(10px);--bg:#120f20;--card:#19162a;--ink:#f3f1fa;--mut:#c7c3dc;--line:#383257;--chip:#26213f}
+.authbox h3{margin:0 0 4px;font-size:18px;color:#fff}
+.authbox .mut{color:var(--mut)}
+.authbox .lb{margin:12px 0 4px;color:#dcd8f0}
 .authbox .save{margin-top:12px}
-.authrow{display:flex;gap:8px;margin-top:12px}
+.authrow{display:flex;gap:8px;margin-top:14px}
 .authrow .save{margin-top:0;flex:1}
-.authrow .done{margin-top:0;flex:0 0 auto;width:auto;padding:12px 16px}
+.authrow .done{margin-top:0;flex:0 0 auto;width:auto;padding:12px 16px;background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
 .toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#14121f;color:#fff;border-radius:99px;padding:8px 16px;font-size:13px;z-index:50}
 </style></head><body><div id="root"></div><div id="sheet"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -269,12 +274,19 @@ function renderMain(){
  var root=$('#root');root.textContent='';
  var ce=canEdit(),back=view!=='home';
  var titles={friends:'Friends',paid:'Paid list',unpaid:'Unpaid list',expenses:'Expenses'};
- root.append(h('header',{class:'top'},
+ var topBar=h('header',{class:'top'},
   back?h('button',{class:'back','aria-label':'Back',onclick:goBack},'‹'):null,
   h('div',{class:'tt'},(back?h('h1',null,titles[view]):h('h1',{class:ce?'ed':'',onclick:ce?openPartyEdit:null},'🎉 Get-Together-Party'+(ce?' ✏️':''))),!ready?h('p',{class:'mut'},'Loading…'):(!online?h('p',{class:'mut'},'Reconnecting…'):null)),
-  h('button',{class:'badge',onclick:function(){authPanel=(authPanel===(ce?'logout':'login')?null:(ce?'logout':'login'));renderMain()}},ce?'Admin ✓':'Admin login')));
- if(authPanel==='login'&&!ce)root.append(loginCard());
- else if(authPanel==='logout'&&ce)root.append(logoutCard());
+  h('button',{class:'badge',onclick:function(){authPanel=(authPanel===(ce?'logout':'login')?null:(ce?'logout':'login'));renderMain()}},ce?'Admin ✓':'Admin login'));
+ if(authPanel==='login'&&!ce){
+  var loginTop=h('header',{class:'top'},
+   h('div',{class:'tt'},h('h1',null,'🎉 Get-Together-Party'),h('p',{class:'mut'},'Badagada Govt. High School · 1988 Batch')),
+   h('button',{class:'badge',onclick:function(){authPanel=null;renderMain()}},'Close'));
+  root.append(h('div',{class:'auth-screen'},h('div',{class:'auth-wrap'},loginTop,loginCard())));
+  return;
+ }
+ root.append(topBar);
+ if(authPanel==='logout'&&ce)root.append(logoutCard());
  if(view==='home')homeView(root,ce);else if(view==='friends')friendsView(root,ce);else if(view==='paid')listView(root,true);else if(view==='unpaid')listView(root,false);else expensesView(root,ce);
  requestAnimationFrame(function(){fitAll();var sl=document.querySelector('.slider');if(sl){goSlide(sl,slideIdx,false);updDots()}});
  startSlider()}
@@ -387,7 +399,7 @@ function loginCard(){
   err,
   h('div',{class:'authrow'},
    btn,
-   h('button',{class:'done',type:'button',onclick:function(){authPanel=null;renderMain()}},'Cancel')));
+   h('button',{class:'done',type:'button',onclick:function(){authPanel=null;renderMain()}},'Back')));
  return h('section',{class:'authbox'},form)}
 function logoutCard(){
  var em=user&&user.email?user.email:'';
