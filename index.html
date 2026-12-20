@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Party Expenses</title><meta name="theme-color" content="#7c3aed"><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Get-Together-Party</title><meta name="theme-color" content="#7c3aed"><style>
 :root{--bg:#f6f5fa;--card:#fff;--ink:#14121f;--mut:#6b6880;--line:#ebe9f2;--acc:#7c3aed;--chip:#f0eef7;--good:#15803d;--bad:#dc2626;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root{--bg:#0f0d17;--card:#19162a;--ink:#f3f1fa;--mut:#a29fb8;--line:#2a2640;--chip:#231f38;--good:#4ade80;--bad:#f87171;color-scheme:dark}}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
@@ -8,6 +8,7 @@ button{cursor:pointer}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .tt{flex:1;min-width:0}
 h1{font-size:22px;margin:0}
+h1.ed{cursor:pointer}
 .mut{color:var(--mut);margin:2px 0 0;font-size:13px}
 .back{background:var(--chip);color:var(--ink);border:0;border-radius:50%;width:38px;height:38px;font-size:24px;line-height:1;flex:none}
 .badge{background:var(--chip);color:var(--ink);border:0;border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;flex:none}
@@ -22,7 +23,7 @@ h1{font-size:22px;margin:0}
 .sc b{margin-top:2px}
 .pe{display:flex;justify-content:flex-end;margin:0 0 4px}
 .sl{margin-bottom:4px}
-.slider{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 6px 18px;scroll-padding:0 6px;scrollbar-width:none}
+.slider{position:relative;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 6px 18px;scroll-padding:0 6px;scrollbar-width:none}
 .slider::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;border-radius:20px;padding:16px 18px;color:#fff;min-height:130px;display:flex;flex-direction:column;justify-content:center;border:3px solid rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.3);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(0,0,0,.18),0 6px 0 rgba(0,0,0,.28),0 12px 18px rgba(0,0,0,.28)}
 .slide small{font-weight:600;font-size:13px}
@@ -108,7 +109,7 @@ function h(tag,attrs){
   else if(k==='style')e.style.cssText=v;
   else if(k.slice(0,2)==='on'){if(typeof v==='function')e.addEventListener(k.slice(2),v)}
   else if(v!==false&&v!=null)e.setAttribute(k,v)}
- for(var i=2;i<arguments.length;i++){[].concat(arguments[i]).forEach(function(c){if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c))})}
+ for(var i=2;i<arguments.length;i++){[].concat(arguments[i]).flat(Infinity).forEach(function(c){if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c))})}
  return e}
 var DEF={party:{amount:0,date:'',venue:'',menu:[]},friends:[],resto:{plates:0,perPlate:0,advance:0},photo:{amt:0,note:''},deco:{amt:0,note:''},dj:{amt:0,note:''},others:[]};
 var SEED=clone(DEF);SEED.party.amount=1200;SEED.friends=[{id:'f0',name:'SIBA PRASAD SAHOO',pays:[{id:'p0',date:'',amt:1200}]}];
@@ -153,7 +154,7 @@ function renderMain(){
  var titles={friends:'Friends',paid:'Paid list',unpaid:'Unpaid list',expenses:'Expenses'};
  root.append(h('header',{class:'top'},
   back?h('button',{class:'back','aria-label':'Back',onclick:goBack},'‹'):null,
-  h('div',{class:'tt'},h('h1',null,back?titles[view]:'🎉 Party Expenses'),!ready?h('p',{class:'mut'},'Loading…'):(!online?h('p',{class:'mut'},'Reconnecting…'):null)),
+  h('div',{class:'tt'},(back?h('h1',null,titles[view]):h('h1',{class:ce?'ed':'',onclick:ce?openPartyEdit:null},'🎉 Get-Together-Party'+(ce?' ✏️':''))),!ready?h('p',{class:'mut'},'Loading…'):(!online?h('p',{class:'mut'},'Reconnecting…'):null)),
   h('button',{class:'badge',onclick:ce?openLogout:openLogin},ce?'Admin ✓':'Admin login')));
  if(view==='home')homeView(root,ce);else if(view==='friends')friendsView(root,ce);else if(view==='paid')listView(root,true);else if(view==='unpaid')listView(root,false);else expensesView(root,ce);
  requestAnimationFrame(function(){fitAll();var sl=document.querySelector('.slider');if(sl){goSlide(sl,slideIdx,false);updDots()}});
@@ -169,9 +170,16 @@ function homeView(root,ce){
  root.append(partySlider(ce));
  root.append(h('button',{class:'mcard',onclick:openMenu},h('span',{class:'me'},'🍽️'),h('b',null,'Click to View Restaurant Menu')))}
 function updDots(){document.querySelectorAll('.dots i').forEach(function(d,i){d.className=i===slideIdx?'on':''})}
-function goSlide(sl,i,smooth){var c=sl.children[i];if(!c)return;try{sl.scrollTo({left:c.offsetLeft-6,behavior:smooth?'smooth':'auto'})}catch(e){sl.scrollLeft=c.offsetLeft-6}}
+var slideAnim=0;
+function goSlide(sl,i,animate){
+ var c=sl.children[0];if(!c)return;var to=i*(c.offsetWidth+12);
+ if(!animate){sl.scrollLeft=to;return}
+ var from=sl.scrollLeft,t0=0,dur=650,my=++slideAnim;
+ sl.style.scrollSnapType='none';
+ function step(t){if(my!==slideAnim)return;if(!t0)t0=t;var p=Math.min(1,(t-t0)/dur),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;sl.scrollLeft=from+(to-from)*e;if(p<1)requestAnimationFrame(step);else sl.style.scrollSnapType=''}
+ requestAnimationFrame(step)}
 function startSlider(){
- if(slideTimer||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return;
+ if(slideTimer)return;
  slideTimer=setInterval(function(){var sl=document.querySelector('.slider');if(!sl||Date.now()<slidePause)return;slideIdx=(slideIdx+1)%sl.children.length;goSlide(sl,slideIdx,true);updDots()},3000)}
 function partySlider(ce){
  var P=S.party;
@@ -179,10 +187,10 @@ function partySlider(ce){
   h('div',{class:'slide s1'},h('small',null,'💰 Party Contribution Amount'),h('b',null,num(P.amount)?INR.format(num(P.amount)):'Not set')),
   h('div',{class:'slide s2'},h('small',null,'📅 Get-together Party Date'),h('b',null,P.date?fmtLong(P.date):'Not set')),
   h('div',{class:'slide s3'},h('small',null,'📍 Venue'),h('b',null,P.venue||'Not set')));
- var pause=function(){slidePause=Date.now()+6000};
+ var pause=function(){slidePause=Date.now()+6000;slideAnim++;sl.style.scrollSnapType=''};
  sl.addEventListener('pointerdown',pause);sl.addEventListener('touchstart',pause,{passive:true});
  sl.addEventListener('scroll',function(){var c=sl.children[0];if(!c)return;var i=Math.round(sl.scrollLeft/(c.offsetWidth+12));slideIdx=Math.max(0,Math.min(sl.children.length-1,i));updDots()},{passive:true});
- return h('section',{class:'sl'},ce?h('div',{class:'pe'},h('button',{class:'link',onclick:openPartyEdit},'Edit party details')):null,sl,h('div',{class:'dots'},[0,1,2].map(function(i){return h('i',{class:i===slideIdx?'on':''})})))}
+ return h('section',{class:'sl'},sl,h('div',{class:'dots'},[0,1,2].map(function(i){return h('i',{class:i===slideIdx?'on':''})})))}
 function openMenu(){
  var P=S.party,kids=[h('h3',null,'🍽️ Restaurant Menu')];
  if(!P.menu.length)kids.push(h('div',{class:'empty'},'No menu photo added yet.'));
@@ -242,20 +250,19 @@ function openPartyEdit(){
  var P=S.party,menu=P.menu.slice();
  var amt=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0',value:P.amount||''}),dt=h('input',{class:'in',type:'date',value:P.date||''}),ven=h('input',{class:'in',placeholder:'Venue name and place',value:P.venue||''});
  var up=h('p',{class:'mut'}),thumbs=h('div',{class:'th'});
- function draw(){thumbs.textContent='';menu.forEach(function(id){thumbs.append(h('div',null,thumb(id),h('button',{class:'x',type:'button','aria-label':'Remove photo',onclick:function(){menu=menu.filter(function(x){return x!==id});draw()}},'×')))})}
+ function saveMenu(){S.party.menu=menu.slice();renderMain();persist()}
+ function draw(){thumbs.textContent='';menu.forEach(function(id){thumbs.append(h('div',null,thumb(id),h('button',{class:'x',type:'button','aria-label':'Remove photo',onclick:function(){menu=menu.filter(function(x){return x!==id});db.ref('menu/'+id).remove();saveMenu();draw()}},'×')))})}
  var file=h('input',{type:'file',accept:'image/*',style:'display:none',onchange:async function(ev){
   var fl=ev.target.files[0];ev.target.value='';if(!fl)return;
   up.textContent='Uploading…';
-  try{var url=await shrinkURL(fl),id='m'+Date.now();await db.ref('menu/'+id).set(url);imgCache[id]=url;menu.push(id);draw();up.textContent='Photo added. Tap Save to finish.'}catch(e){up.textContent='Upload failed. Try another photo.'}}});
+  try{var url=await shrinkURL(fl),id='m'+Date.now();await db.ref('menu/'+id).set(url);imgCache[id]=url;menu.push(id);draw();saveMenu();up.textContent='Photo added and saved.'}catch(e){up.textContent='Upload failed. Try another photo.'}}});
  showSheet([h('h3',null,'Party details'),
   h('label',{class:'lb'},'Party contribution amount per head (₹)'),amt,
   h('label',{class:'lb'},'Get-together party date'),dt,
   h('label',{class:'lb'},'Venue'),ven,
   h('label',{class:'lb'},'Restaurant food menu photos'),thumbs,
   h('button',{class:'up',type:'button',onclick:function(){file.click()}},'📷 Upload menu photo'),file,up,
-  h('button',{class:'save',type:'button',onclick:function(){
-   P.menu.filter(function(x){return menu.indexOf(x)<0}).forEach(function(id){db.ref('menu/'+id).remove()});
-   S.party={amount:num(amt.value),date:dt.value||'',venue:ven.value.trim(),menu:menu};done()}},'Save')]);
+  h('button',{class:'save',type:'button',onclick:function(){S.party={amount:num(amt.value),date:dt.value||'',venue:ven.value.trim(),menu:menu.slice()};done()}},'Save')]);
  draw()}
 /* friends */
 function nameTaken(nm,exceptId){return S.friends.some(function(f){return f.id!==exceptId&&key(f.name)===key(nm)})}
