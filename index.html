@@ -34,15 +34,13 @@ h1.ed{cursor:pointer}
 .dots{display:flex;justify-content:center;gap:6px;margin:0 0 16px}
 .dots i{width:7px;height:7px;border-radius:99px;background:var(--line);transition:width .25s}
 .dots i.on{background:var(--acc);width:18px}
-.mcard{display:block;margin:6px auto 0;width:88%;max-width:340px;box-sizing:border-box;text-align:center;background:linear-gradient(135deg,#fef3c7,#fde68a);color:#78350f;border:3px solid #fff;border-radius:20px;padding:14px 16px;font:inherit;box-shadow:0 5px 0 rgba(120,53,15,.28),0 10px 16px rgba(0,0,0,.2)}
-.mcard .me{display:block;font-size:26px;margin-bottom:4px}
-.mcard b{font-size:16px;line-height:1.3}
-.mimg{width:100%;border-radius:12px;border:1px solid var(--line);display:block;margin-bottom:10px;background:var(--chip);min-height:80px}
+.mimg{width:100%;border-radius:12px;border:1px solid var(--line);display:block;margin-bottom:10px;background:var(--chip);min-height:80px;cursor:pointer}
 .menu{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
 .mb{border:0;border-radius:16px;padding:14px 4px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;font-weight:700;text-align:center}
 .mi{font-size:24px;line-height:1}
 .card{background:var(--card);border-radius:18px;padding:6px 14px;margin-bottom:14px;border:1px solid var(--line)}
 .card h2{font-size:14px;margin:0;color:var(--mut);font-weight:600}
+.mhead{padding:12px 0 8px}
 .link{background:var(--chip);color:var(--acc);border:0;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600}
 .row{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:11px 0}
 .row:last-child{border-bottom:0}
@@ -162,6 +160,50 @@ function fitAll(){document.querySelectorAll('.fit').forEach(function(el){var b=p
 function route(){var x=(location.hash||'').replace('#','');view=['friends','paid','unpaid','expenses'].indexOf(x)>=0?x:'home';closeSheet();renderMain();window.scrollTo(0,0)}
 function go(v){navd=true;location.hash=v}
 function goBack(){if(navd&&history.length>1)history.back();else location.hash=''}
+/* inline restaurant menu */
+function menuSection(){
+ var ids=toArr(S.party.menu);
+ var listBox=h('div');
+ var status=h('div',{class:'empty'},'No menu photo added yet.');
+ var sec=h('section',{class:'card'},
+  h('div',{class:'mhead'},h('h2',null,'🍽️ Restaurant Menu')),
+  listBox,
+  status);
+ function renderIds(arr){
+  listBox.textContent='';
+  if(!arr.length){
+   status.textContent=menuErr?'Could not load menu photos. Check Firebase Realtime Database rules for /menu.':'No menu photo added yet.';
+   status.style.display='';
+   return;
+  }
+  status.style.display='none';
+  var failed=0;
+  arr.forEach(function(id){
+   var im=h('img',{class:'mimg',alt:'Restaurant menu',onclick:function(){viewImg(id)}});
+   listBox.append(im);
+   loadImg(id,im,function(reason){
+    im.remove();failed++;
+    if(failed===arr.length){
+     status.textContent=reason==='denied'?'Menu photo is blocked for viewers. Allow public read on /menu in Firebase rules.':'Menu photo could not be loaded.';
+     status.style.display='';
+    }
+   });
+  });
+ }
+ if(ids.length){
+  renderIds(ids);
+ }else if(db){
+  db.ref('menu').once('value').then(function(snap){
+   var val=snap.val();
+   var fallback=val&&typeof val==='object'?Object.keys(val):[];
+   if(fallback.length){S.party.menu=fallback;renderIds(fallback)}
+   else status.textContent='No menu photo added yet.';
+  }).catch(function(e){
+   menuErr=true;
+   status.textContent=(e&&e.code==='PERMISSION_DENIED')?'Menu photo is blocked for viewers. Allow public read on /menu in Firebase rules.':'No menu photo added yet.';
+  });
+ }
+ return sec}
 /* main render */
 function renderMain(){
  var root=$('#root');root.textContent='';
@@ -172,7 +214,6 @@ function renderMain(){
   h('div',{class:'tt'},(back?h('h1',null,titles[view]):h('h1',{class:ce?'ed':'',onclick:ce?openPartyEdit:null},'🎉 Get-Together-Party'+(ce?' ✏️':''))),!ready?h('p',{class:'mut'},'Loading…'):(!online?h('p',{class:'mut'},'Reconnecting…'):null)),
   h('button',{class:'badge',onclick:ce?openLogout:openLogin},ce?'Admin ✓':'Admin login')));
  if(view==='home')homeView(root,ce);else if(view==='friends')friendsView(root,ce);else if(view==='paid')listView(root,true);else if(view==='unpaid')listView(root,false);else expensesView(root,ce);
- if(activeSheet==='menu')openMenu();
  requestAnimationFrame(function(){fitAll();var sl=document.querySelector('.slider');if(sl){goSlide(sl,slideIdx,false);updDots()}});
  startSlider()}
 function homeView(root,ce){
@@ -184,7 +225,7 @@ function homeView(root,ce){
  var mb=function(v,i,l,bg,fg){return h('button',{class:'mb',style:'background:'+bg+';color:'+fg,onclick:function(){go(v)}},h('span',{class:'mi'},i),h('span',{class:'fit','data-b':'13'},l))};
  root.append(h('nav',{class:'menu'},mb('friends','👥','Friends','#dbeafe','#1e3a8a'),mb('paid','✅','Paid','#dcfce7','#14532d'),mb('unpaid','⏳','Unpaid','#fee2e2','#7f1d1d'),mb('expenses','💸','Expenses','#fef3c7','#78350f')));
  root.append(partySlider(ce));
- root.append(h('button',{class:'mcard',onclick:openMenu},h('span',{class:'me'},'🍽️'),h('b',null,'Click to View Restaurant Menu')))}
+ root.append(menuSection())}
 function updDots(){document.querySelectorAll('.dots i').forEach(function(d,i){d.className=i===slideIdx?'on':''})}
 var slideAnim=0;
 function goSlide(sl,i,animate){
@@ -207,40 +248,6 @@ function partySlider(ce){
  sl.addEventListener('pointerdown',pause);sl.addEventListener('touchstart',pause,{passive:true});
  sl.addEventListener('scroll',function(){var c=sl.children[0];if(!c)return;var i=Math.round(sl.scrollLeft/(c.offsetWidth+12));slideIdx=Math.max(0,Math.min(sl.children.length-1,i));updDots()},{passive:true});
  return h('section',{class:'sl'},sl,h('div',{class:'dots'},[0,1,2].map(function(i){return h('i',{class:i===slideIdx?'on':''})})))}
-function openMenu(){
- var P=S.party,ids=toArr(P.menu),status=h('div',{class:'empty'},ids.length?'Loading menu photo…':'No menu photo added yet.');
- var listBox=h('div');
- var kids=[h('h3',null,'🍽️ Restaurant Menu'),listBox,status,h('button',{class:'done',type:'button',onclick:closeSheet},'Close')];
- showSheet(kids,'menu');
- function renderIds(arr){
-  listBox.textContent='';
-  if(!arr.length){status.textContent=menuErr?'Could not load menu photos. Check Firebase Realtime Database rules for /menu.':'No menu photo added yet.';status.style.display='';return}
-  status.style.display='none';
-  var failed=0;
-  arr.forEach(function(id){
-   var im=h('img',{class:'mimg',alt:'Restaurant menu',onclick:function(){viewImg(id)}});
-   listBox.append(im);
-   loadImg(id,im,function(reason){
-    im.remove();failed++;
-    if(failed===arr.length){
-     status.textContent=reason==='denied'?'Menu photo is blocked for viewers. Allow public read on /menu in Firebase rules.':'Menu photo could not be loaded.';
-     status.style.display='';
-    }
-   });
-  });
- }
- if(ids.length){renderIds(ids);return}
- if(!db)return;
- db.ref('menu').once('value').then(function(snap){
-  var val=snap.val();
-  var fallback=val&&typeof val==='object'?Object.keys(val):[];
-  if(fallback.length){S.party.menu=fallback;renderIds(fallback)}
-  else status.textContent='No menu photo added yet.';
- }).catch(function(e){
-  menuErr=true;
-  status.textContent=(e&&e.code==='PERMISSION_DENIED')?'Menu photo is blocked for viewers. Allow public read on /menu in Firebase rules.':'No menu photo added yet.';
- });
-}
 function friendRow(f,paidMode){
  var t=paidOf(f),ph=num(S.party.amount),pd=isPaid(f),ld=lastDate(f),cls,txt;
  var sub=(t>0?'Collected '+INR.format(t):'No collection yet')+(ld?' · '+fmtD(ld):'');
