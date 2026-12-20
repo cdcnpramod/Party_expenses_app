@@ -7,5 +7,5 @@ window.FIREBASE_CONFIG = {
   appId: "1:272367387025:web:c9ee030d11a03870069a30"
 };
 
-// The email you added in Firebase Authentication (the admin login).
-window.ADMIN_EMAIL = "pramodnanda73@gmail.com";
+// The emails you added in Firebase Authentication (admin logins, comma-separated).
+window.ADMIN_EMAIL = "pramodnanda73@gmail.com, sahoo.brilliant@gmail.com";

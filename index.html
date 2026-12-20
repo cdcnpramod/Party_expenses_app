@@ -87,7 +87,7 @@ h1.ed{cursor:pointer}
 <script src="config.js"></script>
 <script>
 (function(){
-var cfg=window.FIREBASE_CONFIG,ADMIN=String(window.ADMIN_EMAIL||'').trim().toLowerCase();
+var cfg=window.FIREBASE_CONFIG,ADMINS=String(window.ADMIN_EMAIL||'').toLowerCase().split(',').map(function(s){return s.trim()}).filter(Boolean);
 var AV=['#7c3aed','#db2777','#0891b2','#16a34a','#f97316','#2563eb','#dc2626','#eab308'];
 var $=function(s){return document.querySelector(s)};
 var INR=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2});
@@ -125,7 +125,7 @@ function norm(D){
  o.others=toArr(D.others).map(function(x,i){return {id:String(x.id||('o'+i)),desc:String(x.desc||''),amt:num(x.amt)}});
  return o}
 var S=clone(DEF),db=null,auth=null,user=null,ready=false,online=true,toastEl=null,imgCache={},menuErr=false,view='home',navd=false,slideIdx=0,slidePause=0,slideTimer=null,activeSheet=null;
-var canEdit=function(){return !!(user&&user.email&&user.email.toLowerCase()===ADMIN)};
+var canEdit=function(){return !!(user&&user.email&&ADMINS.indexOf(user.email.toLowerCase())>=0)};
 function toast(t,ms){if(toastEl)toastEl.remove();toastEl=h('div',{class:'toast'},t);document.body.append(toastEl);if(ms)setTimeout(function(){if(toastEl)toastEl.remove()},ms)}
 function persist(){
  toast('Saving…');
