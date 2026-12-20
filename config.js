@@ -9,3 +9,9 @@ window.FIREBASE_CONFIG = {
 
 // The emails you added in Firebase Authentication (admin logins, comma-separated).
 window.ADMIN_EMAIL = "pramodnanda73@gmail.com, sahoo.brilliant@gmail.com";
+
+// Short display names for admins (shown in Created By / Edited By / Updated By history).
+window.ADMIN_NAMES = {
+  "pramodnanda73@gmail.com": "Pramod",
+  "sahoo.brilliant@gmail.com": "Babu"
+};
