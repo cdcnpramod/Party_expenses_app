@@ -71,7 +71,7 @@ h1.ed{cursor:pointer}
 .sh{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));max-height:88dvh;overflow:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch}
 .sh h3{margin:0 0 6px;font-size:18px}
 .lb{display:block;font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:600}
-.in{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-size:16px}
+.in{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-size:16px;scroll-margin:72px 0 96px 0}
 .in.amtin{font-size:26px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px}
@@ -148,14 +148,18 @@ function syncSheetKeyboard(ov,sh){
  var vv=window.visualViewport;
  var h0=window.innerHeight;
  var kb=Math.max(0,Math.round(h0-vv.height-vv.offsetTop));
+ var open=kb>40;
  ov.style.height=vv.height+'px';
  ov.style.top=vv.offsetTop+'px';
  ov.style.bottom='auto';
- ov.style.paddingBottom=kb>40?'8px':'0px';
- sh.style.maxHeight=Math.max(200,Math.round(vv.height-16))+'px';
+ ov.style.alignItems=open?'center':'flex-end';
+ ov.style.paddingBottom=open?'12px':'0px';
+ sh.style.borderRadius=open?'20px':'24px 24px 0 0';
+ sh.style.paddingBottom=open?'72px':'calc(18px + env(safe-area-inset-bottom,0px))';
+ sh.style.maxHeight=Math.max(220,Math.round(vv.height-(open?24:16)))+'px';
  var active=document.activeElement;
  if(active&&sh.contains(active)){
-  setTimeout(function(){try{active.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}},60);
+  setTimeout(function(){try{active.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}},80);
  }
 }
 function showSheet(kids,kind){
@@ -168,7 +172,8 @@ function showSheet(kids,kind){
   var t=ev.target;
   if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT')){
    syncSheetKeyboard(ov,sh);
-   setTimeout(function(){try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}},260);
+   setTimeout(function(){syncSheetKeyboard(ov,sh);try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}},180);
+   setTimeout(function(){try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}},420);
   }
  });
  box.append(ov);
