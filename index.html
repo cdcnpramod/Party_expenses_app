@@ -117,23 +117,38 @@ function norm(D){
  var o=clone(DEF);
  if(D.party){o.party=Object.assign(o.party,D.party)}
  else{o.party.amount=num(D.perHead);o.party.menu=toArr(D.resto&&D.resto.menu)}
+ var legacyMenu=toArr(D.resto&&D.resto.menu);
  o.party.menu=toArr(o.party.menu);
+ if(!o.party.menu.length&&legacyMenu.length)o.party.menu=legacyMenu;
  o.resto=Object.assign({plates:0,perPlate:0,advance:0},D.resto||{});delete o.resto.menu;
  ['photo','deco','dj'].forEach(function(k){o[k]=Object.assign({amt:0,note:''},D[k]||{})});
  o.friends=toArr(D.friends).map(function(f,i){var pays=toArr(f.pays);if(!pays.length&&num(f.paid)>0)pays=[{id:'p0',date:'',amt:num(f.paid)}];
   return {id:String(f.id||('f'+i)),name:String(f.name||''),pays:pays.map(function(q,j){return {id:String(q.id||('p'+j)),date:q.date||'',amt:num(q.amt)}})}});
  o.others=toArr(D.others).map(function(x,i){return {id:String(x.id||('o'+i)),desc:String(x.desc||''),amt:num(x.amt)}});
  return o}
-var S=clone(DEF),db=null,auth=null,user=null,ready=false,online=true,toastEl=null,imgCache={},view='home',navd=false,slideIdx=0,slidePause=0,slideTimer=null;
+var S=clone(DEF),db=null,auth=null,user=null,ready=false,online=true,toastEl=null,imgCache={},menuErr=false,view='home',navd=false,slideIdx=0,slidePause=0,slideTimer=null,activeSheet=null;
 var canEdit=function(){return !!(user&&user.email&&user.email.toLowerCase()===ADMIN)};
 function toast(t,ms){if(toastEl)toastEl.remove();toastEl=h('div',{class:'toast'},t);document.body.append(toastEl);if(ms)setTimeout(function(){if(toastEl)toastEl.remove()},ms)}
 function persist(){
  toast('Saving…');
- return db.ref('party').set(S).then(function(){toast('Saved ✓',1200)}).catch(function(e){toast(e&&e.code==='PERMISSION_DENIED'?'Not allowed. Log in as admin.':'Could not save. Try again.',3000)})}
+ var payload=clone(S);
+ payload.party.menu=Array.isArray(S.party.menu)?S.party.menu.slice():[];
+ return db.ref('party').set(payload).then(function(){toast('Saved ✓',1200)}).catch(function(e){toast(e&&e.code==='PERMISSION_DENIED'?'Not allowed. Log in as admin.':'Could not save. Try again.',3000)})}
 function done(){closeSheet();renderMain();persist()}
-function closeSheet(){$('#sheet').textContent=''}
-function showSheet(kids){var box=$('#sheet');box.textContent='';var ov=h('div',{class:'ov',onclick:function(ev){if(ev.target===ov)closeSheet()}},h('div',{class:'sh'},kids));box.append(ov)}
-function loadImg(id,el){if(imgCache[id]){el.src=imgCache[id];return}db.ref('menu/'+id).once('value').then(function(s){var v=s.val();if(v){imgCache[id]=v;el.src=v}})}
+function closeSheet(){activeSheet=null;$('#sheet').textContent=''}
+function showSheet(kids,kind){activeSheet=kind||null;var box=$('#sheet');box.textContent='';var ov=h('div',{class:'ov',onclick:function(ev){if(ev.target===ov)closeSheet()}},h('div',{class:'sh'},kids));box.append(ov)}
+function loadImg(id,el,onFail){
+ if(imgCache[id]){el.src=imgCache[id];return Promise.resolve(imgCache[id])}
+ return db.ref('menu/'+id).once('value').then(function(s){
+  var v=s.val();
+  if(v){imgCache[id]=v;el.src=v;return v}
+  if(onFail)onFail('missing');
+  return null;
+ }).catch(function(e){
+  menuErr=true;
+  if(onFail)onFail(e&&e.code==='PERMISSION_DENIED'?'denied':'error');
+  return null;
+ })}
 function thumb(id){var im=h('img',{alt:'Menu photo',onclick:function(){viewImg(id)}});loadImg(id,im);return im}
 function viewImg(id){var im=h('img',{alt:'Menu photo'});loadImg(id,im);var l=h('div',{class:'lbx',onclick:function(){l.remove()}},im);document.body.append(l)}
 /* calculations */
@@ -157,6 +172,7 @@ function renderMain(){
   h('div',{class:'tt'},(back?h('h1',null,titles[view]):h('h1',{class:ce?'ed':'',onclick:ce?openPartyEdit:null},'🎉 Get-Together-Party'+(ce?' ✏️':''))),!ready?h('p',{class:'mut'},'Loading…'):(!online?h('p',{class:'mut'},'Reconnecting…'):null)),
   h('button',{class:'badge',onclick:ce?openLogout:openLogin},ce?'Admin ✓':'Admin login')));
  if(view==='home')homeView(root,ce);else if(view==='friends')friendsView(root,ce);else if(view==='paid')listView(root,true);else if(view==='unpaid')listView(root,false);else expensesView(root,ce);
+ if(activeSheet==='menu')openMenu();
  requestAnimationFrame(function(){fitAll();var sl=document.querySelector('.slider');if(sl){goSlide(sl,slideIdx,false);updDots()}});
  startSlider()}
 function homeView(root,ce){
@@ -192,11 +208,39 @@ function partySlider(ce){
  sl.addEventListener('scroll',function(){var c=sl.children[0];if(!c)return;var i=Math.round(sl.scrollLeft/(c.offsetWidth+12));slideIdx=Math.max(0,Math.min(sl.children.length-1,i));updDots()},{passive:true});
  return h('section',{class:'sl'},sl,h('div',{class:'dots'},[0,1,2].map(function(i){return h('i',{class:i===slideIdx?'on':''})})))}
 function openMenu(){
- var P=S.party,kids=[h('h3',null,'🍽️ Restaurant Menu')];
- if(!P.menu.length)kids.push(h('div',{class:'empty'},'No menu photo added yet.'));
- P.menu.forEach(function(id){var im=h('img',{class:'mimg',alt:'Restaurant menu',onclick:function(){viewImg(id)}});loadImg(id,im);kids.push(im)});
- kids.push(h('button',{class:'done',type:'button',onclick:closeSheet},'Close'));
- showSheet(kids)}
+ var P=S.party,ids=toArr(P.menu),status=h('div',{class:'empty'},ids.length?'Loading menu photo…':'No menu photo added yet.');
+ var listBox=h('div');
+ var kids=[h('h3',null,'🍽️ Restaurant Menu'),listBox,status,h('button',{class:'done',type:'button',onclick:closeSheet},'Close')];
+ showSheet(kids,'menu');
+ function renderIds(arr){
+  listBox.textContent='';
+  if(!arr.length){status.textContent=menuErr?'Could not load menu photos. Check Firebase Realtime Database rules for /menu.':'No menu photo added yet.';status.style.display='';return}
+  status.style.display='none';
+  var failed=0;
+  arr.forEach(function(id){
+   var im=h('img',{class:'mimg',alt:'Restaurant menu',onclick:function(){viewImg(id)}});
+   listBox.append(im);
+   loadImg(id,im,function(reason){
+    im.remove();failed++;
+    if(failed===arr.length){
+     status.textContent=reason==='denied'?'Menu photo is blocked for viewers. Allow public read on /menu in Firebase rules.':'Menu photo could not be loaded.';
+     status.style.display='';
+    }
+   });
+  });
+ }
+ if(ids.length){renderIds(ids);return}
+ if(!db)return;
+ db.ref('menu').once('value').then(function(snap){
+  var val=snap.val();
+  var fallback=val&&typeof val==='object'?Object.keys(val):[];
+  if(fallback.length){S.party.menu=fallback;renderIds(fallback)}
+  else status.textContent='No menu photo added yet.';
+ }).catch(function(e){
+  menuErr=true;
+  status.textContent=(e&&e.code==='PERMISSION_DENIED')?'Menu photo is blocked for viewers. Allow public read on /menu in Firebase rules.':'No menu photo added yet.';
+ });
+}
 function friendRow(f,paidMode){
  var t=paidOf(f),ph=num(S.party.amount),pd=isPaid(f),ld=lastDate(f),cls,txt;
  var sub=(t>0?'Collected '+INR.format(t):'No collection yet')+(ld?' · '+fmtD(ld):'');
@@ -247,15 +291,15 @@ async function shrinkURL(file){
  c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
  return c.toDataURL('image/jpeg',0.72)}
 function openPartyEdit(){
- var P=S.party,menu=P.menu.slice();
+ var P=S.party,menu=toArr(P.menu).slice();
  var amt=h('input',{class:'in amtin',inputmode:'decimal',placeholder:'0',value:P.amount||''}),dt=h('input',{class:'in',type:'date',value:P.date||''}),ven=h('input',{class:'in',placeholder:'Venue name and place',value:P.venue||''});
  var up=h('p',{class:'mut'}),thumbs=h('div',{class:'th'});
  function saveMenu(){S.party.menu=menu.slice();renderMain();persist()}
- function draw(){thumbs.textContent='';menu.forEach(function(id){thumbs.append(h('div',null,thumb(id),h('button',{class:'x',type:'button','aria-label':'Remove photo',onclick:function(){menu=menu.filter(function(x){return x!==id});db.ref('menu/'+id).remove();saveMenu();draw()}},'×')))})}
+ function draw(){thumbs.textContent='';menu.forEach(function(id){thumbs.append(h('div',null,thumb(id),h('button',{class:'x',type:'button','aria-label':'Remove photo',onclick:function(){menu=menu.filter(function(x){return x!==id});delete imgCache[id];db.ref('menu/'+id).remove();saveMenu();draw()}},'×')))})}
  var file=h('input',{type:'file',accept:'image/*',style:'display:none',onchange:async function(ev){
   var fl=ev.target.files[0];ev.target.value='';if(!fl)return;
   up.textContent='Uploading…';
-  try{var url=await shrinkURL(fl),id='m'+Date.now();await db.ref('menu/'+id).set(url);imgCache[id]=url;menu.push(id);draw();saveMenu();up.textContent='Photo added and saved.'}catch(e){up.textContent='Upload failed. Try another photo.'}}});
+  try{var url=await shrinkURL(fl),id='m'+Date.now();await db.ref('menu/'+id).set(url);imgCache[id]=url;menuErr=false;menu.push(id);draw();saveMenu();up.textContent='Photo added and saved.'}catch(e){up.textContent='Upload failed. Try another photo.'}}});
  showSheet([h('h3',null,'Party details'),
   h('label',{class:'lb'},'Party contribution amount per head (₹)'),amt,
   h('label',{class:'lb'},'Get-together party date'),dt,
