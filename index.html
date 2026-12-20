@@ -4,6 +4,8 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0f0d17;--card:#19162a;--ink:#f3f1fa;--mut:#a29fb8;--line:#2a2640;--chip:#231f38;--good:#4ade80;--bad:#f87171;color-scheme:dark}}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
 button{cursor:pointer}
+[hidden]{display:none!important}
+button:disabled{opacity:.6;cursor:not-allowed}
 #root{max-width:480px;margin:0 auto;padding:16px 16px 60px}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .tt{flex:1;min-width:0}
@@ -83,7 +85,9 @@ h1.ed{cursor:pointer}
 .done{width:100%;background:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
 .err{color:var(--bad);font-size:13px;min-height:16px;margin:8px 0 0}
 .auth-screen{position:fixed;inset:0;z-index:30;overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,rgba(15,13,23,.72),rgba(15,13,23,.86)),url('IMG-20261120-WA0002.jpg') center/cover no-repeat fixed;padding:16px 16px calc(32px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
-.auth-wrap{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+.auth-wrap{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;justify-content:center}
+.auth-screen .mut{color:#ded9ed}
+.authbox .err{color:#fca5a5}
 .auth-screen .top{color:#fff}
 .auth-screen .badge{background:rgba(255,255,255,.18);color:#fff;backdrop-filter:blur(8px)}
 .authbox{background:rgba(25,22,42,.92);color:#f3f1fa;border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:16px;margin-top:8px;box-shadow:0 14px 32px rgba(0,0,0,.42);backdrop-filter:blur(10px);--bg:#120f20;--card:#19162a;--ink:#f3f1fa;--mut:#c7c3dc;--line:#383257;--chip:#26213f}
@@ -95,14 +99,15 @@ h1.ed{cursor:pointer}
 .authrow .save{margin-top:0;flex:1}
 .authrow .done{margin-top:0;flex:0 0 auto;width:auto;padding:12px 16px;background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
 .toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#14121f;color:#fff;border-radius:99px;padding:8px 16px;font-size:13px;z-index:50}
-</style></head><body><div id="root"></div><div id="sheet"></div>
+</style></head><body><main id="root"></main><main id="auth-root" hidden></main><div id="sheet"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script>
 (function(){
-var cfg=window.FIREBASE_CONFIG,ADMINS=String(window.ADMIN_EMAIL||'').toLowerCase().split(',').map(function(s){return s.trim()}).filter(Boolean);
+var cfg=window.FIREBASE_CONFIG;
+var ADMINS=(Array.isArray(window.ADMIN_EMAILS)?window.ADMIN_EMAILS:String(window.ADMIN_EMAIL||'').split(',')).map(function(s){return String(s).trim().toLowerCase()}).filter(Boolean);
 var ADMIN_NAMES=window.ADMIN_NAMES||{};
 var AV=['#7c3aed','#db2777','#0891b2','#16a34a','#f97316','#2563eb','#dc2626','#eab308'];
 var $=function(s){return document.querySelector(s)};
@@ -145,7 +150,17 @@ function norm(D){
  o.others=toArr(D.others).map(function(x,i){return {id:String(x.id||('o'+i)),desc:String(x.desc||''),amt:num(x.amt),meta:x.meta||null}});
  return o}
 var S=clone(DEF),db=null,auth=null,user=null,ready=false,online=true,toastEl=null,imgCache={},menuErr=false,view='home',navd=false,slideIdx=0,slidePause=0,slideTimer=null,activeSheet=null,authPanel=null;
-var canEdit=function(){return !!(user&&user.email&&ADMINS.indexOf(user.email.toLowerCase())>=0)};
+var authReady=false,authBusy=false,authReturnView='home',syncedAdmin=null;
+function isAdmin(u){return !!(u&&u.email&&ADMINS.indexOf(key(u.email))>=0)}
+var canEdit=function(){return authReady&&isAdmin(user)};
+function applySession(u){
+ user=u||null;authReady=true;
+ var who=canEdit()?(user.uid||key(user.email)):null;
+ if(who!==syncedAdmin){
+  syncedAdmin=who;
+  if(who&&Object.keys(ADMIN_NAMES).length){db.ref('admins').set(ADMIN_NAMES).catch(function(){})}
+ }
+}
 function toast(t,ms){if(toastEl)toastEl.remove();toastEl=h('div',{class:'toast'},t);document.body.append(toastEl);if(ms)setTimeout(function(){if(toastEl)toastEl.remove()},ms)}
 function persist(){
  toast('Saving…');
@@ -222,7 +237,34 @@ function restoTotal(){return num(S.resto.plates)*num(S.resto.perPlate)}
 function totalExp(){return restoTotal()+num(S.photo.amt)+num(S.deco.amt)+num(S.dj.amt)+sum(S.others.map(function(o){return num(o.amt)}))}
 function fitAll(){document.querySelectorAll('.fit').forEach(function(el){var b=parseFloat(el.getAttribute('data-b'))||16,s=b;el.style.fontSize=b+'px';while(el.scrollWidth>el.clientWidth+0.5&&s>8){s-=0.5;el.style.fontSize=s+'px'}})}
 /* navigation */
-function route(){var x=(location.hash||'').replace('#','');view=['friends','paid','unpaid','expenses'].indexOf(x)>=0?x:'home';closeSheet();renderMain();window.scrollTo(0,0)}
+function isAppView(x){return ['friends','paid','unpaid','expenses'].indexOf(x)>=0}
+function appHash(v){return v==='home'?'':'#'+v}
+function replaceRoute(v){history.replaceState(history.state,'',location.pathname+location.search+appHash(v));route()}
+function openAuth(){
+ if(!authReady||authBusy)return;
+ authReturnView=view;
+ location.hash=canEdit()?'logout':'login';
+}
+function closeAuth(){if(!authBusy)replaceRoute(authReturnView)}
+function route(){
+ var x=(location.hash||'').replace('#','');
+ // Keep a pending authentication operation on its own screen.
+ if(authBusy&&authPanel&&x!==authPanel){
+  history.replaceState(history.state,'',location.pathname+location.search+'#'+authPanel);
+  return;
+ }
+ if(x==='login'||x==='logout'){
+  if(!authReady){renderMain();return}
+  if((x==='login'&&canEdit())||(x==='logout'&&!canEdit())){replaceRoute('home');return}
+  if(!authPanel)authReturnView=view;
+  authPanel=x;closeSheet();
+  document.querySelectorAll('.lbx').forEach(function(el){el.remove()});
+  renderAuthScreen();return;
+ }
+ authPanel=null;
+ view=isAppView(x)?x:'home';
+ closeSheet();renderMain();window.scrollTo(0,0);
+}
 function go(v){navd=true;location.hash=v}
 function goBack(){if(navd&&history.length>1)history.back();else location.hash=''}
 /* inline restaurant menu */
@@ -269,24 +311,31 @@ function menuSection(){
   });
  }
  return sec}
-/* main render */
+/* authentication and main app are separate, mutually exclusive screens */
+function renderAuthScreen(){
+ var root=$('#root'),authRoot=$('#auth-root');
+ root.hidden=true;root.textContent='';
+ $('#sheet').hidden=true;
+ // A database/connection update must never replace a live authentication form.
+ if(!authRoot.hidden&&authRoot.dataset.panel===authPanel)return;
+ authRoot.hidden=false;authRoot.dataset.panel=authPanel;authRoot.textContent='';
+ var heading=h('header',{class:'top'},
+  h('div',{class:'tt'},h('h1',null,'🎉 Get-Together-Party'),h('p',{class:'mut'},'Badagada Govt. High School · 1988 Batch')));
+ authRoot.append(h('div',{class:'auth-screen'},h('div',{class:'auth-wrap'},heading,authPanel==='login'?loginCard():logoutCard())));
+}
 function renderMain(){
- var root=$('#root');root.textContent='';
+ if(authPanel){renderAuthScreen();return}
+ var authRoot=$('#auth-root');
+ authRoot.hidden=true;authRoot.textContent='';delete authRoot.dataset.panel;
+ $('#sheet').hidden=false;
+ var root=$('#root');root.hidden=false;root.textContent='';
  var ce=canEdit(),back=view!=='home';
  var titles={friends:'Friends',paid:'Paid list',unpaid:'Unpaid list',expenses:'Expenses'};
  var topBar=h('header',{class:'top'},
   back?h('button',{class:'back','aria-label':'Back',onclick:goBack},'‹'):null,
   h('div',{class:'tt'},(back?h('h1',null,titles[view]):h('h1',{class:ce?'ed':'',onclick:ce?openPartyEdit:null},'🎉 Get-Together-Party'+(ce?' ✏️':''))),!ready?h('p',{class:'mut'},'Loading…'):(!online?h('p',{class:'mut'},'Reconnecting…'):null)),
-  h('button',{class:'badge',onclick:function(){authPanel=(authPanel===(ce?'logout':'login')?null:(ce?'logout':'login'));renderMain()}},ce?'Admin ✓':'Admin login'));
- if(authPanel==='login'&&!ce){
-  var loginTop=h('header',{class:'top'},
-   h('div',{class:'tt'},h('h1',null,'🎉 Get-Together-Party'),h('p',{class:'mut'},'Badagada Govt. High School · 1988 Batch')),
-   h('button',{class:'badge',onclick:function(){authPanel=null;renderMain()}},'Close'));
-  root.append(h('div',{class:'auth-screen'},h('div',{class:'auth-wrap'},loginTop,loginCard())));
-  return;
- }
+  h('button',{class:'badge',type:'button',disabled:!authReady||authBusy,onclick:openAuth},!authReady?'Checking login…':ce?'Admin ✓':'Admin login'));
  root.append(topBar);
- if(authPanel==='logout'&&ce)root.append(logoutCard());
  if(view==='home')homeView(root,ce);else if(view==='friends')friendsView(root,ce);else if(view==='paid')listView(root,true);else if(view==='unpaid')listView(root,false);else expensesView(root,ce);
  requestAnimationFrame(function(){fitAll();var sl=document.querySelector('.slider');if(sl){goSlide(sl,slideIdx,false);updDots()}});
  startSlider()}
@@ -361,103 +410,88 @@ function expensesView(root,ce){
  if(!S.others.length)oc.append(h('div',{class:'empty'},'No other expenses.'));
  S.others.forEach(function(o){oc.append(expRow('📝','#64748b',o.desc,'Other expense',num(o.amt),function(){openOther(o)},o.meta))});
  root.append(oc)}
-/* login */
-function loginCard(){
- var em=h('input',{class:'in',type:'email',placeholder:'Admin email',autocomplete:'username'}),pw=h('input',{class:'in',type:'password',placeholder:'Password',autocomplete:'current-password'}),err=h('p',{class:'err'});
- var btn=h('button',{class:'save',type:'submit'},'Log in');
- var doneAuth=false;
- function finishLogin(u){
-  if(doneAuth)return;
-  doneAuth=true;
-  user=u||auth.currentUser;
-  authPanel=null;
-  if(canEdit()){
-   if(Object.keys(ADMIN_NAMES).length){db.ref('admins').set(ADMIN_NAMES).catch(function(){})}
-   toast('Logged in as '+adminShort(user.email)+' ✓',1600);
-   renderMain();
-  }else{
-   auth.signOut();
-   toast('This email is not configured as admin.',3000);
-   renderMain();
-  }
+/* login and logout: one in-flight Firebase operation at a time */
+function authError(e){
+ switch((e&&e.code)||''){
+  case 'auth/network-request-failed':return 'Network error. Check your internet connection and try again.';
+  case 'auth/too-many-requests':return 'Too many attempts. Try again later.';
+  case 'auth/invalid-credential':
+  case 'auth/invalid-login-credentials':
+  case 'auth/wrong-password':
+  case 'auth/user-not-found':return 'Wrong email or password.';
+  case 'auth/invalid-email':return 'Enter a valid email address.';
+  case 'auth/user-disabled':return 'This account has been disabled.';
+  case 'auth/operation-not-allowed':return 'Email/password login is not enabled in Firebase Authentication.';
+  case 'auth/unauthorized-domain':return 'This website is not authorised in Firebase Authentication settings.';
+  case 'auth/invalid-api-key':
+  case 'auth/app-not-authorized':return 'Check the Firebase web app configuration and API key restrictions.';
+  default:return 'Sign-in failed. '+((e&&e.message)||'Please try again.');
  }
- function doLogin(ev){
-  if(ev&&ev.preventDefault)ev.preventDefault();
-  var email=em.value.trim(),pass=pw.value;
-  if(!email||!pass){err.textContent='Enter email and password';return}
-  err.textContent='';
-  btn.disabled=true;btn.textContent='Logging in…';
-  var settled=false;
-  var unsub=auth.onAuthStateChanged(function(u){
-   if(u&&u.email&&u.email.toLowerCase()===email.toLowerCase()){
-    settled=true;
-    clearTimeout(timer);
-    if(unsub)unsub();
-    finishLogin(u);
-   }
-  });
-  var timer=setTimeout(function(){
-   if(settled)return;
-   var cur=auth.currentUser;
-   if(cur&&cur.email&&cur.email.toLowerCase()===email.toLowerCase()){
-    settled=true;
-    if(unsub)unsub();
-    finishLogin(cur);
+}
+function loginCard(){
+ var em=h('input',{class:'in',id:'admin-email',type:'email',placeholder:'Admin email',autocomplete:'username',required:true}),
+     pw=h('input',{class:'in',id:'admin-password',type:'password',placeholder:'Password',autocomplete:'current-password',required:true}),
+     err=h('p',{class:'err',role:'alert'}),
+     status=h('p',{class:'mut',role:'status','aria-live':'polite'});
+ var btn=h('button',{class:'save',type:'submit'},'Log in');
+ var back=h('button',{class:'done',type:'button',onclick:closeAuth},'Back');
+ async function doLogin(ev){
+  ev.preventDefault();
+  if(authBusy||!authReady)return;
+  var email=key(em.value),pass=pw.value;
+  if(!email||!pass){err.textContent='Enter email and password.';return}
+  if(ADMINS.indexOf(email)<0){err.textContent='This email is not configured as an admin.';return}
+  authBusy=true;err.textContent='';status.textContent='';
+  btn.disabled=back.disabled=em.disabled=pw.disabled=true;btn.textContent='Logging in…';
+  var timer=setTimeout(function(){status.textContent='Still connecting to Firebase. Please wait…'},10000);
+  var success=false;
+  try{
+   var cred=await auth.signInWithEmailAndPassword(email,pass);
+   var signedIn=auth.currentUser||(cred&&cred.user);
+   if(!isAdmin(signedIn)){
+    await auth.signOut();
+    applySession(null);
+    err.textContent='This account is not configured as an admin.';
     return;
    }
-   btn.disabled=false;btn.textContent='Log in';
-   err.textContent='Sign-in is taking too long. Check connection or tap Log in again.';
-  },8000);
-  auth.signInWithEmailAndPassword(email,pass).then(function(cred){
-   if(settled)return;
-   settled=true;
+   applySession(signedIn);
+   success=true;
+  }catch(e){
+   err.textContent=authError(e);
+  }finally{
    clearTimeout(timer);
-   if(unsub)unsub();
-   finishLogin((cred&&cred.user)||auth.currentUser);
-  }).catch(function(e){
-   setTimeout(function(){
-    if(settled)return;
-    var cur=auth.currentUser;
-    if(cur&&cur.email&&cur.email.toLowerCase()===email.toLowerCase()){
-     settled=true;
-     clearTimeout(timer);
-     if(unsub)unsub();
-     finishLogin(cur);
-     return;
-    }
-    settled=true;
-    clearTimeout(timer);
-    if(unsub)unsub();
-    btn.disabled=false;btn.textContent='Log in';
-    var code=(e&&e.code)||'';
-    var msg=(e&&e.message)||'';
-    if(code==='auth/network-request-failed')err.textContent='Network error. Check your internet connection.';
-    else if(code==='auth/too-many-requests')err.textContent='Too many attempts. Try again later.';
-    else if(code==='auth/invalid-credential'||code==='auth/wrong-password'||code==='auth/user-not-found')err.textContent='Wrong email or password';
-    else err.textContent=msg?('Sign-in issue: '+msg):'Wrong email or password';
-   },250);
-  });
+   authBusy=false;status.textContent='';
+   btn.disabled=back.disabled=em.disabled=pw.disabled=false;btn.textContent='Log in';
+   if(success){pw.value='';replaceRoute('home');toast('Logged in as '+adminShort(user.email)+' ✓',1600)}
+  }
  }
  var form=h('form',{onsubmit:doLogin},
   h('h3',null,'Admin login'),
   h('p',{class:'mut'},'Only the organiser can edit. Friends can just view.'),
-  h('label',{class:'lb'},'Email'),em,
-  h('label',{class:'lb'},'Password'),pw,
-  err,
-  h('div',{class:'authrow'},
-   btn,
-   h('button',{class:'done',type:'button',onclick:function(){authPanel=null;renderMain()}},'Back')));
+  h('label',{class:'lb',for:'admin-email'},'Email'),em,
+  h('label',{class:'lb',for:'admin-password'},'Password'),pw,
+  err,status,h('div',{class:'authrow'},btn,back));
  return h('section',{class:'authbox'},form)}
 function logoutCard(){
  var em=user&&user.email?user.email:'';
- var sn=em?adminShort(em):'';
+ var err=h('p',{class:'err',role:'alert'});
+ var cancel=h('button',{class:'done',type:'button',onclick:closeAuth},'Cancel');
+ var btn=h('button',{class:'save',type:'button',onclick:async function(){
+  if(authBusy)return;
+  authBusy=true;err.textContent='';btn.disabled=cancel.disabled=true;btn.textContent='Logging out…';
+  var success=false;
+  try{await auth.signOut();applySession(null);success=true}
+  catch(e){err.textContent='Could not log out. Please try again.'}
+  finally{
+   authBusy=false;btn.disabled=cancel.disabled=false;btn.textContent='Log out';
+   if(success){replaceRoute('home');toast('Logged out',1200)}
+  }
+ }},'Log out');
  return h('section',{class:'authbox'},
   h('h3',null,'Log out?'),
-  em?h('p',{class:'mut',style:'font-weight:600;color:var(--ink)'},'Logged in as: '+(sn?sn+' ('+em+')':em)):null,
+  em?h('p',{class:'mut',style:'font-weight:600;color:var(--ink)'},'Logged in as: '+adminShort(em)+' ('+em+')'):null,
   h('p',{class:'mut'},'You will see the view-only page until you log in again.'),
-  h('div',{class:'authrow'},
-   h('button',{class:'save',type:'button',onclick:function(){auth.signOut().then(function(){user=null;authPanel=null;toast('Logged out',1200);renderMain()})}},'Log out'),
-   h('button',{class:'done',type:'button',onclick:function(){authPanel=null;renderMain()}},'Cancel')))}
+  err,h('div',{class:'authrow'},btn,cancel))}
 /* party details */
 async function shrinkURL(file){
  var bm=await createImageBitmap(file),s=Math.min(1,1000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
@@ -570,9 +604,15 @@ function init(){
  db.ref('party').on('value',function(snap){var v=snap.val();S=norm(v||SEED);ready=true;renderMain()},function(){toast('Cannot read data. Check database rules.',4000)});
  db.ref('.info/connected').on('value',function(s){online=!!s.val();renderMain()});
  auth.onAuthStateChanged(function(u){
-  user=u;
-  if(canEdit()&&Object.keys(ADMIN_NAMES).length){db.ref('admins').set(ADMIN_NAMES).catch(function(){})}
-  renderMain()})}
+  var wasAdmin=canEdit();
+  applySession(u);
+  // The in-flight button handler owns the transition. The observer restores
+  // sessions on reload and handles changes initiated elsewhere.
+  if(authBusy)return;
+  if(wasAdmin&&!canEdit())closeSheet();
+  var x=(location.hash||'').replace('#','');
+  if(x==='login'||x==='logout')route();else renderMain();
+ })}
 init();
 })();
 </script></body></html>
