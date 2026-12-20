@@ -387,15 +387,47 @@ function loginCard(){
   if(!email||!pass){err.textContent='Enter email and password';return}
   err.textContent='';
   btn.disabled=true;btn.textContent='Logging in…';
+  var settled=false;
+  var unsub=auth.onAuthStateChanged(function(u){
+   if(u&&u.email&&u.email.toLowerCase()===email.toLowerCase()){
+    settled=true;
+    clearTimeout(timer);
+    if(unsub)unsub();
+    finishLogin(u);
+   }
+  });
+  var timer=setTimeout(function(){
+   if(settled)return;
+   var cur=auth.currentUser;
+   if(cur&&cur.email&&cur.email.toLowerCase()===email.toLowerCase()){
+    settled=true;
+    if(unsub)unsub();
+    finishLogin(cur);
+    return;
+   }
+   btn.disabled=false;btn.textContent='Log in';
+   err.textContent='Sign-in is taking too long. Check connection or tap Log in again.';
+  },8000);
   auth.signInWithEmailAndPassword(email,pass).then(function(cred){
+   if(settled)return;
+   settled=true;
+   clearTimeout(timer);
+   if(unsub)unsub();
    finishLogin((cred&&cred.user)||auth.currentUser);
   }).catch(function(e){
    setTimeout(function(){
+    if(settled)return;
     var cur=auth.currentUser;
     if(cur&&cur.email&&cur.email.toLowerCase()===email.toLowerCase()){
+     settled=true;
+     clearTimeout(timer);
+     if(unsub)unsub();
      finishLogin(cur);
      return;
     }
+    settled=true;
+    clearTimeout(timer);
+    if(unsub)unsub();
     btn.disabled=false;btn.textContent='Log in';
     var code=(e&&e.code)||'';
     var msg=(e&&e.message)||'';
