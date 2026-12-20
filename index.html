@@ -78,6 +78,7 @@ h1.ed{cursor:pointer}
 .calc{font-size:13px;color:var(--mut);margin:12px 0 0;padding:10px 12px;background:var(--chip);border-radius:12px}
 .up{background:var(--chip);color:var(--ink);border:1px dashed var(--mut);border-radius:12px;padding:12px;width:100%;font:inherit;margin-top:8px}
 .save{width:100%;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px;font-size:16px;font-weight:600;margin-top:16px}
+.save:disabled{opacity:.6;cursor:not-allowed}
 .del{width:100%;background:none;color:var(--bad);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
 .done{width:100%;background:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
 .err{color:var(--bad);font-size:13px;min-height:16px;margin:8px 0 0}
@@ -297,16 +298,48 @@ function expensesView(root,ce){
 /* login */
 function openLogin(){
  var em=h('input',{class:'in',type:'email',placeholder:'Admin email',autocomplete:'username'}),pw=h('input',{class:'in',type:'password',placeholder:'Password',autocomplete:'current-password'}),err=h('p',{class:'err'});
- showSheet([h('h3',null,'Admin login'),h('p',{class:'mut'},'Only the organiser can edit. Friends can just view.'),
-  h('label',{class:'lb'},'Email'),em,h('label',{class:'lb'},'Password'),pw,err,
-  h('button',{class:'save',type:'button',onclick:function(){err.textContent='';auth.signInWithEmailAndPassword(em.value.trim(),pw.value).then(closeSheet).catch(function(){err.textContent='Wrong email or password'})}},'Log in')])}
+ var btn=h('button',{class:'save',type:'submit'},'Log in');
+ function doLogin(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
+  var email=em.value.trim(),pass=pw.value;
+  if(!email||!pass){err.textContent='Enter email and password';return}
+  err.textContent='';
+  btn.disabled=true;btn.textContent='Logging in…';
+  auth.signInWithEmailAndPassword(email,pass).then(function(cred){
+   user=(cred&&cred.user)||auth.currentUser;
+   closeSheet();
+   if(canEdit()){
+    if(Object.keys(ADMIN_NAMES).length){db.ref('admins').set(ADMIN_NAMES).catch(function(){})}
+    toast('Logged in as '+adminShort(user.email)+' ✓',1600);
+    renderMain();
+   }else{
+    auth.signOut();
+    toast('This email is not configured as admin.',3000);
+    renderMain();
+   }
+  }).catch(function(e){
+   btn.disabled=false;btn.textContent='Log in';
+   var code=(e&&e.code)||'';
+   if(code==='auth/network-request-failed')err.textContent='Network error. Check your internet connection.';
+   else if(code==='auth/too-many-requests')err.textContent='Too many attempts. Try again later.';
+   else err.textContent='Wrong email or password';
+  });
+ }
+ var form=h('form',{onsubmit:doLogin},
+  h('h3',null,'Admin login'),
+  h('p',{class:'mut'},'Only the organiser can edit. Friends can just view.'),
+  h('label',{class:'lb'},'Email'),em,
+  h('label',{class:'lb'},'Password'),pw,
+  err,
+  btn);
+ showSheet([form])}
 function openLogout(){
  var em=user&&user.email?user.email:'';
  var sn=em?adminShort(em):'';
  showSheet([h('h3',null,'Log out?'),
   em?h('p',{class:'mut',style:'font-weight:600;color:var(--ink)'},'Logged in as: '+(sn?sn+' ('+em+')':em)):null,
   h('p',{class:'mut'},'You will see the view-only page until you log in again.'),
-  h('button',{class:'save',type:'button',onclick:function(){auth.signOut();closeSheet()}},'Log out')])}
+  h('button',{class:'save',type:'button',onclick:function(){auth.signOut().then(function(){user=null;closeSheet();toast('Logged out',1200);renderMain()})}},'Log out')])}
 /* party details */
 async function shrinkURL(file){
  var bm=await createImageBitmap(file),s=Math.min(1,1000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
