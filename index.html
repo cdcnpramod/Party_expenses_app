@@ -82,6 +82,13 @@ h1.ed{cursor:pointer}
 .del{width:100%;background:none;color:var(--bad);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
 .done{width:100%;background:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:15px;margin-top:10px}
 .err{color:var(--bad);font-size:13px;min-height:16px;margin:8px 0 0}
+.authbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.authbox h3{margin:0 0 4px;font-size:16px}
+.authbox .lb{margin:10px 0 4px}
+.authbox .save{margin-top:12px}
+.authrow{display:flex;gap:8px;margin-top:12px}
+.authrow .save{margin-top:0;flex:1}
+.authrow .done{margin-top:0;flex:0 0 auto;width:auto;padding:12px 16px}
 .toast{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#14121f;color:#fff;border-radius:99px;padding:8px 16px;font-size:13px;z-index:50}
 </style></head><body><div id="root"></div><div id="sheet"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -132,7 +139,7 @@ function norm(D){
   return {id:String(f.id||('f'+i)),name:String(f.name||''),pays:pays.map(function(q,j){return {id:String(q.id||('p'+j)),date:q.date||'',amt:num(q.amt)}}),meta:f.meta||null}});
  o.others=toArr(D.others).map(function(x,i){return {id:String(x.id||('o'+i)),desc:String(x.desc||''),amt:num(x.amt),meta:x.meta||null}});
  return o}
-var S=clone(DEF),db=null,auth=null,user=null,ready=false,online=true,toastEl=null,imgCache={},menuErr=false,view='home',navd=false,slideIdx=0,slidePause=0,slideTimer=null,activeSheet=null;
+var S=clone(DEF),db=null,auth=null,user=null,ready=false,online=true,toastEl=null,imgCache={},menuErr=false,view='home',navd=false,slideIdx=0,slidePause=0,slideTimer=null,activeSheet=null,authPanel=null;
 var canEdit=function(){return !!(user&&user.email&&ADMINS.indexOf(user.email.toLowerCase())>=0)};
 function toast(t,ms){if(toastEl)toastEl.remove();toastEl=h('div',{class:'toast'},t);document.body.append(toastEl);if(ms)setTimeout(function(){if(toastEl)toastEl.remove()},ms)}
 function persist(){
@@ -265,7 +272,9 @@ function renderMain(){
  root.append(h('header',{class:'top'},
   back?h('button',{class:'back','aria-label':'Back',onclick:goBack},'‹'):null,
   h('div',{class:'tt'},(back?h('h1',null,titles[view]):h('h1',{class:ce?'ed':'',onclick:ce?openPartyEdit:null},'🎉 Get-Together-Party'+(ce?' ✏️':''))),!ready?h('p',{class:'mut'},'Loading…'):(!online?h('p',{class:'mut'},'Reconnecting…'):null)),
-  h('button',{class:'badge',onclick:ce?openLogout:openLogin},ce?'Admin ✓':'Admin login')));
+  h('button',{class:'badge',onclick:function(){authPanel=(authPanel===(ce?'logout':'login')?null:(ce?'logout':'login'));renderMain()}},ce?'Admin ✓':'Admin login')));
+ if(authPanel==='login'&&!ce)root.append(loginCard());
+ else if(authPanel==='logout'&&ce)root.append(logoutCard());
  if(view==='home')homeView(root,ce);else if(view==='friends')friendsView(root,ce);else if(view==='paid')listView(root,true);else if(view==='unpaid')listView(root,false);else expensesView(root,ce);
  requestAnimationFrame(function(){fitAll();var sl=document.querySelector('.slider');if(sl){goSlide(sl,slideIdx,false);updDots()}});
  startSlider()}
@@ -341,7 +350,7 @@ function expensesView(root,ce){
  S.others.forEach(function(o){oc.append(expRow('📝','#64748b',o.desc,'Other expense',num(o.amt),function(){openOther(o)},o.meta))});
  root.append(oc)}
 /* login */
-function openLogin(){
+function loginCard(){
  var em=h('input',{class:'in',type:'email',placeholder:'Admin email',autocomplete:'username'}),pw=h('input',{class:'in',type:'password',placeholder:'Password',autocomplete:'current-password'}),err=h('p',{class:'err'});
  var btn=h('button',{class:'save',type:'submit'},'Log in');
  function doLogin(ev){
@@ -352,7 +361,7 @@ function openLogin(){
   btn.disabled=true;btn.textContent='Logging in…';
   auth.signInWithEmailAndPassword(email,pass).then(function(cred){
    user=(cred&&cred.user)||auth.currentUser;
-   closeSheet();
+   authPanel=null;
    if(canEdit()){
     if(Object.keys(ADMIN_NAMES).length){db.ref('admins').set(ADMIN_NAMES).catch(function(){})}
     toast('Logged in as '+adminShort(user.email)+' ✓',1600);
@@ -376,15 +385,20 @@ function openLogin(){
   h('label',{class:'lb'},'Email'),em,
   h('label',{class:'lb'},'Password'),pw,
   err,
-  btn);
- showSheet([form])}
-function openLogout(){
+  h('div',{class:'authrow'},
+   btn,
+   h('button',{class:'done',type:'button',onclick:function(){authPanel=null;renderMain()}},'Cancel')));
+ return h('section',{class:'authbox'},form)}
+function logoutCard(){
  var em=user&&user.email?user.email:'';
  var sn=em?adminShort(em):'';
- showSheet([h('h3',null,'Log out?'),
+ return h('section',{class:'authbox'},
+  h('h3',null,'Log out?'),
   em?h('p',{class:'mut',style:'font-weight:600;color:var(--ink)'},'Logged in as: '+(sn?sn+' ('+em+')':em)):null,
   h('p',{class:'mut'},'You will see the view-only page until you log in again.'),
-  h('button',{class:'save',type:'button',onclick:function(){auth.signOut().then(function(){user=null;closeSheet();toast('Logged out',1200);renderMain()})}},'Log out')])}
+  h('div',{class:'authrow'},
+   h('button',{class:'save',type:'button',onclick:function(){auth.signOut().then(function(){user=null;authPanel=null;toast('Logged out',1200);renderMain()})}},'Log out'),
+   h('button',{class:'done',type:'button',onclick:function(){authPanel=null;renderMain()}},'Cancel')))}
 /* party details */
 async function shrinkURL(file){
  var bm=await createImageBitmap(file),s=Math.min(1,1000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
